@@ -2,6 +2,8 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Check, ChevronDown, LogOut, Pencil, Plus, Settings, Trash2 } from "lucide-react";
 
+export type SaveStatus = "idle" | "saving" | "saved" | "error";
+
 type CanvasInfo = { id: string; name: string };
 
 type TopBarProps = {
@@ -15,6 +17,7 @@ type TopBarProps = {
     onOpenSettings: () => void;
     onSignIn: () => void;
     onSignOut: () => void;
+    saveStatus: SaveStatus;
 };
 
 // Close a dropdown on outside click or Escape
@@ -47,6 +50,7 @@ export default function TopBar({
                                    onOpenSettings,
                                    onSignIn,
                                    onSignOut,
+                                   saveStatus,
                                }: TopBarProps) {
     const [canvasOpen, setCanvasOpen] = useState(false);
     const [accountOpen, setAccountOpen] = useState(false);
@@ -115,6 +119,12 @@ export default function TopBar({
             </div>
 
             <div style={{ flex: 1 }} />
+
+            {userEmail && saveStatus !== "idle" && (
+                <span className={`tt-status${saveStatus === "error" ? " error" : ""}`} role="status">
+        {saveStatus === "saving" ? "Saving..." : saveStatus === "saved" ? "Saved" : "Couldn't save"}
+    </span>
+            )}
 
             <button className="tt-icon-btn" onClick={onOpenSettings} aria-label="Settings" title="Settings">
                 <Settings size={18} />

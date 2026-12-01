@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Background,
     BackgroundVariant,
@@ -18,16 +18,27 @@ import {
 import { CalendarDays, FileText, ListChecks } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./ui.css";
-import { ACTIVE_KEY, LIST_KEY, NODES_PREFIX, OLD_KEY } from "@/lib/storageKeys";
+import { MIGRATED_PREFIX } from "@/lib/storageKeys";
+import {
+    STARTER_CANVAS,
+    cleanForSave,
+    cloudStore,
+    errorMessage,
+    localCanvasesWithContent,
+    localStore,
+    type CanvasData,
+    type CanvasInfo,
+    type CanvasStore,
+} from "@/lib/store";
 import ChecklistNode from "./nodes/checklistNode";
 import NoteNode from "./nodes/note";
 import CalendarNode from "./nodes/calendarNode";
-import TopBar from "./topBar";
+import TopBar, { type SaveStatus } from "./topBar";
 import SettingsModal from "./ui/settingsModal";
+import AuthModal from "./ui/authModal";
+import { AuthProvider, useAuth } from "./auth";
 import { SettingsProvider, useSettings } from "./settings";
 import { DialogProvider, useDialogs } from "./ui/dialogs";
-import { AuthProvider, useAuth } from "./auth";
-import AuthModal from "./ui/authModal";
 
 const nodeTypes = { checklist: ChecklistNode, note: NoteNode, calendar: CalendarNode };
 
@@ -37,73 +48,93 @@ const nodeOptions = [
     { type: "calendar", label: "Calendar", icon: CalendarDays, width: 360, height: 400 },
 ];
 
-type CanvasInfo = { id: string; name: string };
-
-const startingNodes: Node[] = [
-    {
-        id: "1",
-        type: "checklist",
-        position: { x: 50, y: 50 },
-        data: {},
-        style: { width: 250, height: 250 },
-    },
-];
-
-function loadCanvas(canvasId: string): { nodes: Node[]; edges: Edge[] } {
-    try {
-        const saved = localStorage.getItem(NODES_PREFIX + canvasId);
-        if (saved) {
-            const parsed = JSON.parse(saved);
-            // Older saves were just an array of nodes
-            if (Array.isArray(parsed)) return { nodes: parsed, edges: [] };
-            return { nodes: parsed.nodes ?? [], edges: parsed.edges ?? [] };
-        }
-    } catch {}
-    return { nodes: canvasId === "default" ? startingNodes : [], edges: [] };
-}
-
-function loadCanvasList(): CanvasInfo[] {
-    try {
-        const saved = localStorage.getItem(LIST_KEY);
-        if (saved) {
-            const list = JSON.parse(saved);
-            if (Array.isArray(list) && list.length > 0) return list;
-        }
-        // Carry over anything saved before multi-canvas support
-        const old = localStorage.getItem(OLD_KEY);
-        if (old) localStorage.setItem(NODES_PREFIX + "default", old);
-    } catch {}
-    return [{ id: "default", name: "My Canvas" }];
-}
-
-function saveList(list: CanvasInfo[]) {
-    try {
-        localStorage.setItem(LIST_KEY, JSON.stringify(list));
-    } catch {}
-}
-
-function CanvasInner({ canvasId }: { canvasId: string }) {
+function CanvasInner({
+                         canvasId,
+                         store,
+                         onStatus,
+                     }: {
+    canvasId: string;
+    store: CanvasStore;
+    onStatus: (status: SaveStatus) => void;
+}) {
     const { settings } = useSettings();
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [loaded, setLoaded] = useState(false);
+    const [loadError, setLoadError] = useState<string | null>(null);
     const { screenToFlowPosition } = useReactFlow();
 
-    // Load once after first render (localStorage doesn't exist on the server)
-    useEffect(() => {
-        const saved = loadCanvas(canvasId);
-        setNodes(saved.nodes);
-        setEdges(saved.edges);
-        setLoaded(true);
-    }, [setNodes, setEdges, canvasId]);
+    const lastJson = useRef("");
+    const pending = useRef<CanvasData | null>(null);
+    const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    // Save whenever nodes or edges change, but only after the initial load
+    // Load this canvas from wherever it lives
+    useEffect(() => {
+        let cancelled = false;
+        store
+            .load(canvasId)
+            .then((data) => {
+                if (cancelled) return;
+                setNodes(data.nodes);
+                setEdges(data.edges);
+                lastJson.current = JSON.stringify(cleanForSave(data));
+                setLoaded(true);
+            })
+            .catch((err) => {
+                if (!cancelled) setLoadError(errorMessage(err));
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [store, canvasId, setNodes, setEdges]);
+
+    // Save now (skips if nothing actually changed since the last save)
+    const flush = useCallback(async () => {
+        if (timer.current) {
+            clearTimeout(timer.current);
+            timer.current = null;
+        }
+        const data = pending.current;
+        if (!data) return;
+        pending.current = null;
+        const json = JSON.stringify(data);
+        if (json === lastJson.current) return;
+        onStatus("saving");
+        try {
+            await store.save(canvasId, data);
+            lastJson.current = json;
+            onStatus("saved");
+        } catch {
+            onStatus("error");
+        }
+    }, [store, canvasId, onStatus]);
+
+    const flushRef = useRef(flush);
+    useEffect(() => {
+        flushRef.current = flush;
+    });
+
+    // Save a moment after the last edit
     useEffect(() => {
         if (!loaded) return;
-        try {
-            localStorage.setItem(NODES_PREFIX + canvasId, JSON.stringify({ nodes, edges }));
-        } catch {}
-    }, [nodes, edges, loaded, canvasId]);
+        pending.current = cleanForSave({ nodes, edges });
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => {
+            void flushRef.current();
+        }, store.debounceMs);
+    }, [nodes, edges, loaded, store]);
+
+    // Save anything still waiting when this canvas closes or the tab is left
+    useEffect(() => {
+        const onLeave = () => {
+            void flushRef.current();
+        };
+        window.addEventListener("beforeunload", onLeave);
+        return () => {
+            window.removeEventListener("beforeunload", onLeave);
+            void flushRef.current();
+        };
+    }, []);
 
     const onConnect = useCallback(
         (connection: Connection) => setEdges((eds) => addEdge(connection, eds)),
@@ -130,6 +161,15 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
         setNodes((current) => [...current, newNode]);
     }
 
+    if (loadError) {
+        return (
+            <div className="tt-empty" style={{ pointerEvents: "auto" }}>
+                <h2>Couldn&apos;t open this canvas</h2>
+                <p>{loadError}</p>
+            </div>
+        );
+    }
+
     return (
         <div style={{ width: "100vw", height: "100vh" }}>
             <div className="tt-dock">
@@ -153,8 +193,8 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
                 <div className="tt-empty">
                     <h2>Start your canvas</h2>
                     <p>
-                        Add a checklist, note, or calendar from the toolbar below. Drag, resize, and arrange
-                        them however you like.
+                        Add a checklist, note, or calendar from the toolbar below. Drag, resize, and
+                        arrange them however you like.
                     </p>
                 </div>
             )}
@@ -201,32 +241,76 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
 
 function CanvasApp() {
     const { confirm, prompt, toast } = useDialogs();
+    const { user, loading: authLoading, signOut } = useAuth();
     const [canvases, setCanvases] = useState<CanvasInfo[]>([]);
     const [activeId, setActiveId] = useState("");
-    const [ready, setReady] = useState(false);
+    const [loadedStore, setLoadedStore] = useState<CanvasStore | null>(null);
+    const [listError, setListError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
     const [settingsOpen, setSettingsOpen] = useState(false);
-    const { user, signOut } = useAuth();
     const [authOpen, setAuthOpen] = useState(false);
 
+    // Guests save to this browser; signed-in users save to their account
+    const userId = user?.id ?? null;
+    const store = useMemo<CanvasStore>(
+        () => (userId ? cloudStore(userId) : localStore),
+        [userId]
+    );
+    const ready = loadedStore === store;
+
     useEffect(() => {
-        const list = loadCanvasList();
-        let active = list[0].id;
-        try {
-            const savedActive = localStorage.getItem(ACTIVE_KEY);
-            if (savedActive && list.some((c) => c.id === savedActive)) {
-                active = savedActive;
+        if (authLoading) return;
+        let cancelled = false;
+        setListError(null);
+        setSaveStatus("idle");
+
+        (async () => {
+            try {
+                // First sign-in on this browser: offer to bring local canvases along
+                if (userId) {
+                    const flag = MIGRATED_PREFIX + userId;
+                    const local = localStorage.getItem(flag) ? [] : localCanvasesWithContent();
+                    if (local.length > 0) {
+                        const yes = await confirm({
+                            title: `Add your ${local.length} local canvas${local.length === 1 ? "" : "es"} to your account?`,
+                            message:
+                                "They'll be copied to the cloud. The copies on this device stay where they are.",
+                            confirmLabel: "Add to account",
+                        });
+                        localStorage.setItem(flag, "1");
+                        if (yes) {
+                            for (const c of local) await store.create(c.info.name, c.data);
+                        }
+                    }
+                }
+
+                let list = await store.list();
+                if (list.length === 0) list = [await store.create("My Canvas", STARTER_CANVAS)];
+                if (cancelled) return;
+
+                let active = list[0].id;
+                const saved = localStorage.getItem(store.activeKey);
+                if (saved && list.some((c) => c.id === saved)) active = saved;
+
+                setCanvases(list);
+                setActiveId(active);
+                setLoadedStore(store);
+            } catch (err) {
+                if (!cancelled) setListError(errorMessage(err));
             }
-        } catch {}
-        setCanvases(list);
-        setActiveId(active);
-        setReady(true);
-        saveList(list);
-    }, []);
+        })();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [authLoading, store, userId, confirm, attempt]);
 
     function switchTo(id: string) {
         setActiveId(id);
+        setSaveStatus("idle");
         try {
-            localStorage.setItem(ACTIVE_KEY, id);
+            localStorage.setItem(store.activeKey, id);
         } catch {}
     }
 
@@ -238,12 +322,14 @@ function CanvasApp() {
             confirmLabel: "Create",
         });
         if (!name) return;
-        const created = { id: crypto.randomUUID(), name };
-        const list = [...canvases, created];
-        setCanvases(list);
-        saveList(list);
-        switchTo(created.id);
-        toast(`Created "${name}"`);
+        try {
+            const info = await store.create(name);
+            setCanvases((list) => [...list, info]);
+            switchTo(info.id);
+            toast(`Created "${name}"`);
+        } catch (err) {
+            toast(errorMessage(err));
+        }
     }
 
     async function renameCanvas() {
@@ -255,10 +341,13 @@ function CanvasApp() {
             confirmLabel: "Rename",
         });
         if (!name) return;
-        const list = canvases.map((c) => (c.id === activeId ? { ...c, name } : c));
-        setCanvases(list);
-        saveList(list);
-        toast("Canvas renamed");
+        try {
+            await store.rename(activeId, name);
+            setCanvases((list) => list.map((c) => (c.id === activeId ? { ...c, name } : c)));
+            toast("Canvas renamed");
+        } catch (err) {
+            toast(errorMessage(err));
+        }
     }
 
     async function deleteCanvas() {
@@ -274,17 +363,20 @@ function CanvasApp() {
             danger: true,
         });
         if (!ok) return;
-        const list = canvases.filter((c) => c.id !== activeId);
         try {
-            localStorage.removeItem(NODES_PREFIX + activeId);
-        } catch {}
-        setCanvases(list);
-        saveList(list);
-        switchTo(list[0].id);
-        toast("Canvas deleted");
+            await store.remove(activeId);
+            const list = canvases.filter((c) => c.id !== activeId);
+            setCanvases(list);
+            switchTo(list[0].id);
+            toast("Canvas deleted");
+        } catch (err) {
+            toast(errorMessage(err));
+        }
     }
 
-    if (!ready) return null;
+    // Wait for the saved session before showing anything, so a signed-in user
+    // doesn't see their guest canvases flash first
+    if (authLoading) return null;
 
     return (
         <>
@@ -292,6 +384,7 @@ function CanvasApp() {
                 canvases={canvases}
                 activeId={activeId}
                 userEmail={user?.email ?? null}
+                saveStatus={saveStatus}
                 onSwitch={switchTo}
                 onNew={newCanvas}
                 onRename={renameCanvas}
@@ -304,10 +397,31 @@ function CanvasApp() {
                 }}
             />
 
-            {/* key makes React rebuild the canvas fresh when you switch */}
-            <ReactFlowProvider key={activeId}>
-                <CanvasInner canvasId={activeId} />
-            </ReactFlowProvider>
+            {listError ? (
+                <div className="tt-empty" style={{ pointerEvents: "auto" }}>
+                    <h2>Couldn&apos;t load your canvases</h2>
+                    <p>{listError}</p>
+                    <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+                        <button className="tt-btn tt-btn-primary" onClick={() => setAttempt((n) => n + 1)}>
+                            Try again
+                        </button>
+                        {user && (
+                            <button className="tt-btn" onClick={() => signOut()}>
+                                Sign out
+                            </button>
+                        )}
+                    </div>
+                </div>
+            ) : ready ? (
+                // key makes React rebuild the canvas fresh when you switch canvases or accounts
+                <ReactFlowProvider key={`${userId ?? "guest"}-${activeId}`}>
+                    <CanvasInner canvasId={activeId} store={store} onStatus={setSaveStatus} />
+                </ReactFlowProvider>
+            ) : (
+                <div className="tt-empty">
+                    <p>Loading your canvases...</p>
+                </div>
+            )}
 
             <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
             <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
