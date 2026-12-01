@@ -1,40 +1,31 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Pencil, Plus, Settings, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { Check, ChevronDown, LogOut, Pencil, Plus, Settings, Trash2 } from "lucide-react";
 
 type CanvasInfo = { id: string; name: string };
 
 type TopBarProps = {
     canvases: CanvasInfo[];
     activeId: string;
+    userEmail: string | null;
     onSwitch: (id: string) => void;
     onNew: () => void;
     onRename: () => void;
     onDelete: () => void;
     onOpenSettings: () => void;
+    onSignIn: () => void;
+    onSignOut: () => void;
 };
 
-export default function TopBar({
-                                   canvases,
-                                   activeId,
-                                   onSwitch,
-                                   onNew,
-                                   onRename,
-                                   onDelete,
-                                   onOpenSettings,
-                               }: TopBarProps) {
-    const [open, setOpen] = useState(false);
-    const wrapRef = useRef<HTMLDivElement>(null);
-    const active = canvases.find((c) => c.id === activeId);
-
-    // Close the dropdown on outside click or Escape
+// Close a dropdown on outside click or Escape
+function useDismiss(open: boolean, close: () => void, ref: RefObject<HTMLElement | null>) {
     useEffect(() => {
         if (!open) return;
         const onDown = (e: MouseEvent) => {
-            if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
+            if (!ref.current?.contains(e.target as Node)) close();
         };
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === "Escape") setOpen(false);
+            if (e.key === "Escape") close();
         };
         document.addEventListener("mousedown", onDown);
         document.addEventListener("keydown", onKey);
@@ -42,10 +33,32 @@ export default function TopBar({
             document.removeEventListener("mousedown", onDown);
             document.removeEventListener("keydown", onKey);
         };
-    }, [open]);
+    }, [open, close, ref]);
+}
 
-    function run(action: () => void) {
-        setOpen(false);
+export default function TopBar({
+                                   canvases,
+                                   activeId,
+                                   userEmail,
+                                   onSwitch,
+                                   onNew,
+                                   onRename,
+                                   onDelete,
+                                   onOpenSettings,
+                                   onSignIn,
+                                   onSignOut,
+                               }: TopBarProps) {
+    const [canvasOpen, setCanvasOpen] = useState(false);
+    const [accountOpen, setAccountOpen] = useState(false);
+    const canvasRef = useRef<HTMLDivElement>(null);
+    const accountRef = useRef<HTMLDivElement>(null);
+    const active = canvases.find((c) => c.id === activeId);
+
+    useDismiss(canvasOpen, () => setCanvasOpen(false), canvasRef);
+    useDismiss(accountOpen, () => setAccountOpen(false), accountRef);
+
+    function runCanvas(action: () => void) {
+        setCanvasOpen(false);
         action();
     }
 
@@ -57,18 +70,18 @@ export default function TopBar({
             </div>
             <div className="tt-sep" />
 
-            <div ref={wrapRef} style={{ position: "relative" }}>
+            <div ref={canvasRef} style={{ position: "relative" }}>
                 <button
                     className="tt-chip"
-                    onClick={() => setOpen(!open)}
+                    onClick={() => setCanvasOpen(!canvasOpen)}
                     aria-haspopup="menu"
-                    aria-expanded={open}
+                    aria-expanded={canvasOpen}
                 >
                     <span className="tt-chip-name">{active?.name ?? "Canvas"}</span>
                     <ChevronDown size={14} />
                 </button>
 
-                {open && (
+                {canvasOpen && (
                     <div className="tt-menu" role="menu">
                         <div className="tt-menu-label">Canvases</div>
                         {canvases.map((c) => (
@@ -76,7 +89,7 @@ export default function TopBar({
                                 key={c.id}
                                 className="tt-menu-item"
                                 role="menuitem"
-                                onClick={() => run(() => onSwitch(c.id))}
+                                onClick={() => runCanvas(() => onSwitch(c.id))}
                             >
                                 <span className={`tt-menu-check${c.id === activeId ? " on" : ""}`}>
                                     {c.id === activeId && <Check size={14} />}
@@ -85,15 +98,15 @@ export default function TopBar({
                             </button>
                         ))}
                         <div className="tt-menu-divider" />
-                        <button className="tt-menu-item" role="menuitem" onClick={() => run(onNew)}>
+                        <button className="tt-menu-item" role="menuitem" onClick={() => runCanvas(onNew)}>
                             <span className="tt-menu-check"><Plus size={14} /></span>
                             New canvas
                         </button>
-                        <button className="tt-menu-item" role="menuitem" onClick={() => run(onRename)}>
+                        <button className="tt-menu-item" role="menuitem" onClick={() => runCanvas(onRename)}>
                             <span className="tt-menu-check"><Pencil size={14} /></span>
                             Rename canvas
                         </button>
-                        <button className="tt-menu-item danger" role="menuitem" onClick={() => run(onDelete)}>
+                        <button className="tt-menu-item danger" role="menuitem" onClick={() => runCanvas(onDelete)}>
                             <span className="tt-menu-check"><Trash2 size={14} /></span>
                             Delete canvas
                         </button>
@@ -103,11 +116,46 @@ export default function TopBar({
 
             <div style={{ flex: 1 }} />
 
-            {/* Account button goes here in the accounts step */}
-
             <button className="tt-icon-btn" onClick={onOpenSettings} aria-label="Settings" title="Settings">
                 <Settings size={18} />
             </button>
+
+            {userEmail ? (
+                <div ref={accountRef} style={{ position: "relative" }}>
+                    <button
+                        className="tt-avatar"
+                        onClick={() => setAccountOpen(!accountOpen)}
+                        aria-haspopup="menu"
+                        aria-expanded={accountOpen}
+                        aria-label="Account"
+                        title={userEmail}
+                    >
+                        {userEmail[0].toUpperCase()}
+                    </button>
+                    {accountOpen && (
+                        <div className="tt-menu tt-menu-right" role="menu">
+                            <div className="tt-menu-label">Signed in as</div>
+                            <div className="tt-menu-email">{userEmail}</div>
+                            <div className="tt-menu-divider" />
+                            <button
+                                className="tt-menu-item"
+                                role="menuitem"
+                                onClick={() => {
+                                    setAccountOpen(false);
+                                    onSignOut();
+                                }}
+                            >
+                                <span className="tt-menu-check"><LogOut size={14} /></span>
+                                Sign out
+                            </button>
+                        </div>
+                    )}
+                </div>
+            ) : (
+                <button className="tt-btn tt-btn-primary tt-btn-sm" onClick={onSignIn}>
+                    Sign in
+                </button>
+            )}
         </header>
     );
 }

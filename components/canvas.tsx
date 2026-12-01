@@ -26,6 +26,8 @@ import TopBar from "./topBar";
 import SettingsModal from "./ui/settingsModal";
 import { SettingsProvider, useSettings } from "./settings";
 import { DialogProvider, useDialogs } from "./ui/dialogs";
+import { AuthProvider, useAuth } from "./auth";
+import AuthModal from "./ui/authModal";
 
 const nodeTypes = { checklist: ChecklistNode, note: NoteNode, calendar: CalendarNode };
 
@@ -203,6 +205,8 @@ function CanvasApp() {
     const [activeId, setActiveId] = useState("");
     const [ready, setReady] = useState(false);
     const [settingsOpen, setSettingsOpen] = useState(false);
+    const { user, signOut } = useAuth();
+    const [authOpen, setAuthOpen] = useState(false);
 
     useEffect(() => {
         const list = loadCanvasList();
@@ -287,11 +291,17 @@ function CanvasApp() {
             <TopBar
                 canvases={canvases}
                 activeId={activeId}
+                userEmail={user?.email ?? null}
                 onSwitch={switchTo}
                 onNew={newCanvas}
                 onRename={renameCanvas}
                 onDelete={deleteCanvas}
                 onOpenSettings={() => setSettingsOpen(true)}
+                onSignIn={() => setAuthOpen(true)}
+                onSignOut={async () => {
+                    await signOut();
+                    toast("Signed out");
+                }}
             />
 
             {/* key makes React rebuild the canvas fresh when you switch */}
@@ -300,6 +310,7 @@ function CanvasApp() {
             </ReactFlowProvider>
 
             <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+            <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
         </>
     );
 }
@@ -308,7 +319,9 @@ export default function Canvas() {
     return (
         <SettingsProvider>
             <DialogProvider>
-                <CanvasApp />
+                <AuthProvider>
+                    <CanvasApp />
+                </AuthProvider>
             </DialogProvider>
         </SettingsProvider>
     );
