@@ -11,6 +11,8 @@ import {
     startOfWeek,
     toISO,
 } from "@/lib/dates";
+import {useOverFlowing} from "@/lib/useOverFlowing";
+import { useDeleteNode} from "@/components/ui/useDeleteNode";
 
 type View = "year" | "month" | "week" | "day";
 type CalendarEvent = { id: string; title: string; type: string };
@@ -37,6 +39,8 @@ export default function CalendarNode({ id, selected }: NodeProps) {
     const { setNodes, fitView, deleteElements } = useReactFlow();
     const [view, setView] = useState<View>("month");
     const [cursor, setCursor] = useState<Date>(() => new Date());
+    const [bodyRef, bodyOverflowing] = useOverFlowing<HTMLDivElement>();
+    const removeNode = useDeleteNode(id, "calendar");
 
     const todayISO = toISO(new Date());
 
@@ -498,11 +502,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                     <button
                         className="cal-btn"
                         aria-label="Delete calendar"
-                        onClick={() => {
-                            if (window.confirm("Delete this calendar?")) {
-                                deleteElements({ nodes: [{ id }] });
-                            }
-                        }}
+                        onClick={removeNode}
                         style={{ ...ghostButton, fontSize: 11, color: "#9ca3af" }}
                     >
                         🗑
@@ -547,8 +547,9 @@ export default function CalendarNode({ id, selected }: NodeProps) {
 
                 {/* Body: the key makes the fade replay whenever the view or date changes */}
                 <div
+                    ref={bodyRef}
                     key={`${view}-${toISO(cursor)}`}
-                    className="cal-fade nodrag nowheel"
+                    className={`cal-fade nodrag${bodyOverflowing ? "nowheel" : ""}`}
                     style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflowY: "auto" }}
                 >
                     {view === "year" && renderYear()}

@@ -3,6 +3,8 @@ import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 
 import { useMemo } from "react";
 import { findDatesInText, formatDate } from "@/lib/dates";
+import {useOverFlowing} from "@/lib/useOverFlowing";
+import { useDeleteNode } from "@/components/ui/useDeleteNode";
 
 
 type NoteData = {
@@ -16,6 +18,8 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
     const d = data as NoteData;
     const title = d.title ?? "Note";
     const text = d.text ?? "";
+    const [bodyRef, bodyOverflowing] = useOverFlowing<HTMLTextAreaElement>();
+    const removeNode = useDeleteNode(id, "note");
 
     const suggestions = useMemo(
         () => findDatesInText(`${title}\n${text}`).filter((f) => f.iso !== d.dueDate),
@@ -68,11 +72,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                         }}
                     />
                     <button
-                        onClick={() => {
-                            if (window.confirm("Delete this note?")) {
-                                deleteElements({ nodes: [{ id }] });
-                            }
-                        }}
+                        onClick={removeNode}
                         aria-label="Delete note"
                         style={{
                             background: "none",
@@ -131,7 +131,8 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
 
                 {/* Body: fills the remaining space and scrolls when long */}
                 <textarea
-                    className="nodrag nowheel"
+                    ref={bodyRef}
+                    className={`nodrag${bodyOverflowing ? "nowheel" : ""}`}
                     value={text}
                     onChange={(e) => updateNodeData(id, { text: e.target.value })}
                     placeholder="Write something..."

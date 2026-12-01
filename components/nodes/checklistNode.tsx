@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
-import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react"; // CHANGED: added useReactFlow
+import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
+import {useOverFlowing} from "@/lib/useOverFlowing"; // CHANGED: added useReactFlow
+import { useDeleteNode } from "@/components/ui/useDeleteNode";
 
 type Item = { id: string; text: string; done: boolean };
 
@@ -9,6 +11,7 @@ type ChecklistData = {
     title?: string;
     description?: string;
     items?: Item[];
+    dueDate?: string;
 };
 
 function autoGrow(el: HTMLTextAreaElement) {
@@ -23,6 +26,8 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
     const title = d.title ?? "Checklist";
     const description = d.description ?? "";
     const items = d.items ?? [];
+    const [itemsRef, itemsOverflowing] = useOverFlowing<HTMLDivElement>();
+    const removeNode = useDeleteNode(id, "checklist")
 
     const [text, setText] = useState(""); // stays local
 
@@ -109,11 +114,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                         )}
 
                         <button
-                            onClick={() => {
-                                if (window.confirm("Delete this checklist?")) {
-                                    deleteElements({ nodes: [{ id }] });
-                                }
-                            }}
+                            onClick={removeNode}
                             aria-label="Delete checklist"
                             style={{
                                 background: "none",
@@ -148,6 +149,8 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                             border: "none",
                             outline: "none",
                             padding: 0,
+                            paddingLeft: 2,
+                            paddingTop: 2,
                             margin: 0,
                             resize: "none",
                             overflow: "hidden",
@@ -157,9 +160,28 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                     />
                 </div>
 
+                <input
+                    type="date"
+                    className="nodrag"
+                    value={d.dueDate ?? ""}
+                    onChange={(e) => updateNodeData(id, { dueDate: e.target.value })}
+                    style={{
+                        alignSelf: "flex-start",
+                        fontSize: 8,
+                        color: "#6b7280",
+                        background: "#f9fafb",
+                        border: "1px solid #e5e7eb",
+                        borderRadius: 6,
+                        padding: "2px 5px",
+                        marginBottom: 6,
+                        colorScheme: "light",
+                    }}
+                />
+
                 {/* Items */}
                 <div
-                    className="nowheel"
+                    ref={itemsRef}
+                    className={itemsOverflowing ? "nowheel" : undefined}
                     style={{
                         flex: 1,
                         overflowY: "auto",

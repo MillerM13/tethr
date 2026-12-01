@@ -1,38 +1,41 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
+    Background,
+    BackgroundVariant,
+    Controls,
+    MiniMap,
     ReactFlow,
     ReactFlowProvider,
-    Background,
-    Controls,
+    addEdge,
+    useEdgesState,
     useNodesState,
     useReactFlow,
+    type Connection,
+    type Edge,
     type Node,
 } from "@xyflow/react";
+import { CalendarDays, FileText, ListChecks } from "lucide-react";
 import "@xyflow/react/dist/style.css";
+import "./ui.css";
+import { ACTIVE_KEY, LIST_KEY, NODES_PREFIX, OLD_KEY } from "@/lib/storageKeys";
 import ChecklistNode from "./nodes/checklistNode";
 import NoteNode from "./nodes/note";
 import CalendarNode from "./nodes/calendarNode";
+import TopBar from "./topBar";
+import SettingsModal from "./ui/settingsModal";
+import { SettingsProvider, useSettings } from "./settings";
+import { DialogProvider, useDialogs } from "./ui/dialogs";
 
-const nodeTypes = { checklist: ChecklistNode, note: NoteNode, calendar: CalendarNode};
+const nodeTypes = { checklist: ChecklistNode, note: NoteNode, calendar: CalendarNode };
 
-// FIX: moved out of addChecklist to the top level so the menu can see it
 const nodeOptions = [
-    { type: "checklist", label: "checklist", width: 250, height: 250 },
-    { type: "note", label: "note", width: 250, height: 250},
-    { type: "calendar", label: "calendar", width: 360, height: 400}
+    { type: "checklist", label: "Checklist", icon: ListChecks, width: 250, height: 250 },
+    { type: "note", label: "Note", icon: FileText, width: 250, height: 250 },
+    { type: "calendar", label: "Calendar", icon: CalendarDays, width: 360, height: 400 },
 ];
 
-// NEW: storage layout
-//   nodepad-canvases       -> [{ id, name }, ...]
-//   nodepad-active         -> id of the canvas currently open
-//   nodepad-nodes-<id>     -> the nodes for that canvas
-const LIST_KEY = "nodepad-canvases";
-const ACTIVE_KEY = "nodepad-active";
-const NODES_PREFIX = "nodepad-nodes-";
-const OLD_KEY = "nodepad-nodes"; // from before multiple canvases existed
-
-type CanvasInfo = { id: string; name: string }; // NEW
+type CanvasInfo = { id: string; name: string };
 
 const startingNodes: Node[] = [
     {
@@ -44,17 +47,19 @@ const startingNodes: Node[] = [
     },
 ];
 
-// CHANGED: loads the nodes for one specific canvas
-function loadNodes(canvasId: string): Node[] {
+function loadCanvas(canvasId: string): { nodes: Node[]; edges: Edge[] } {
     try {
         const saved = localStorage.getItem(NODES_PREFIX + canvasId);
-        if (saved) return JSON.parse(saved);
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            // Older saves were just an array of nodes
+            if (Array.isArray(parsed)) return { nodes: parsed, edges: [] };
+            return { nodes: parsed.nodes ?? [], edges: parsed.edges ?? [] };
+        }
     } catch {}
-    // First canvas gets the starter checklist, new canvases start empty
-    return canvasId === "default" ? startingNodes : [];
+    return { nodes: canvasId === "default" ? startingNodes : [], edges: [] };
 }
 
-// NEW: load the canvas list, creating a default one (and migrating old data) if needed
 function loadCanvasList(): CanvasInfo[] {
     try {
         const saved = localStorage.getItem(LIST_KEY);
@@ -75,29 +80,35 @@ function saveList(list: CanvasInfo[]) {
     } catch {}
 }
 
-// CHANGED: takes the canvas id as a prop
 function CanvasInner({ canvasId }: { canvasId: string }) {
+    const { settings } = useSettings();
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
+    const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [loaded, setLoaded] = useState(false);
-    const [menuOpen, setMenuOpen] = useState(false); // FIX: this state was missing
     const { screenToFlowPosition } = useReactFlow();
 
     // Load once after first render (localStorage doesn't exist on the server)
     useEffect(() => {
-        setNodes(loadNodes(canvasId));
+        const saved = loadCanvas(canvasId);
+        setNodes(saved.nodes);
+        setEdges(saved.edges);
         setLoaded(true);
-    }, [setNodes, canvasId]);
+    }, [setNodes, setEdges, canvasId]);
 
-    // Save whenever nodes change, but only after the initial load
+    // Save whenever nodes or edges change, but only after the initial load
     useEffect(() => {
         if (!loaded) return;
         try {
-            localStorage.setItem(NODES_PREFIX + canvasId, JSON.stringify(nodes));
+            localStorage.setItem(NODES_PREFIX + canvasId, JSON.stringify({ nodes, edges }));
         } catch {}
-    }, [nodes, loaded, canvasId]);
+    }, [nodes, edges, loaded, canvasId]);
 
+    const onConnect = useCallback(
+        (connection: Connection) => setEdges((eds) => addEdge(connection, eds)),
+        [setEdges]
+    );
 
-    function addNode({ type, width, height }: { type: string; width: number; height: number}) { // FIX: renamed from addChecklist so it matches the menu
+    function addNode({ type, width, height }: { type: string; width: number; height: number }) {
         // Center of the visible canvas, converted to canvas coordinates
         const center = screenToFlowPosition({
             x: window.innerWidth / 2,
@@ -110,7 +121,7 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
             id: crypto.randomUUID(),
             type,
             // Subtract half the size so the node's center lands on the view's center
-            position: { x: center.x - width / 2 + offset, y: center.y - height / 2 + offset},
+            position: { x: center.x - width / 2 + offset, y: center.y - height / 2 + offset },
             data: {},
             style: { width, height },
         };
@@ -118,78 +129,70 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
     }
 
     return (
-        <div style={{ width: "100vw", height: "100vh" }}> {/* FIX: restored the outer wrapper */}
-            <div style={{ position: "absolute", top: 16, left: 16, zIndex: 10 }}>
-                <button onClick={() => setMenuOpen(!menuOpen)} style={toolbarButton}>
-                    + Add
-                </button>
-                {menuOpen && (
-                    <div
-                        style={{
-                            marginTop: 6,
-                            background: "white",
-                            border: "1px solid #e5e7eb",
-                            borderRadius: 8,
-                            boxShadow: "0 4px 14px rgba(0,0,0,0.18)",
-                            overflow: "hidden",
-                        }}
-                    >
-                        {nodeOptions.map((o) => (
-                            <button
-                                key={o.type}
-                                onClick={() => {
-                                    addNode(o);
-                                    setMenuOpen(false);
-                                }}
-                                style={{
-                                    display: "block",
-                                    width: "100%",
-                                    padding: "8px 14px",
-                                    fontSize: 13,
-                                    color: "#1f2937",
-                                    background: "white",
-                                    border: "none",
-                                    textAlign: "left",
-                                    cursor: "pointer",
-                                }}
-                            >
-                                {o.label}
-                            </button>
-                        ))}
-                    </div>
-                )}
+        <div style={{ width: "100vw", height: "100vh" }}>
+            <div className="tt-dock">
+                {nodeOptions.map((o) => {
+                    const Icon = o.icon;
+                    return (
+                        <button
+                            key={o.type}
+                            className="tt-dock-btn"
+                            onClick={() => addNode(o)}
+                            title={`Add ${o.label.toLowerCase()}`}
+                        >
+                            <Icon size={18} />
+                            <span>{o.label}</span>
+                        </button>
+                    );
+                })}
             </div>
-            {/* FIX: removed the stray `)}` and the old "+ Checklist" button */}
+
             <ReactFlow
                 nodes={nodes}
+                edges={edges}
                 onNodesChange={onNodesChange}
+                onEdgesChange={onEdgesChange}
+                onConnect={onConnect}
                 nodeTypes={nodeTypes}
+                defaultEdgeOptions={{ style: { stroke: "#6366f1", strokeWidth: 2 } }}
+                minZoom={0.1}
+                maxZoom={2}
+                snapToGrid={settings.snapToGrid}
+                snapGrid={[16, 16]}
+                panOnScroll={settings.scrollBehavior === "pan"}
+                zoomOnScroll={settings.scrollBehavior === "zoom"}
                 fitView
             >
-                <Background />
+                {settings.background !== "none" && (
+                    <Background
+                        variant={
+                            settings.background === "lines"
+                                ? BackgroundVariant.Lines
+                                : BackgroundVariant.Dots
+                        }
+                    />
+                )}
                 <Controls />
+                {settings.showMinimap && (
+                    <MiniMap
+                        pannable
+                        zoomable
+                        nodeColor={(n) =>
+                            n.type === "calendar" ? "#a5b4fc" : n.type === "note" ? "#fcd34d" : "#6366f1"
+                        }
+                    />
+                )}
             </ReactFlow>
         </div>
     );
 }
 
-// small shared style for the toolbar buttons
-const toolbarButton: React.CSSProperties = {
-    padding: "6px 10px",
-    fontSize: 13,
-    fontWeight: 500,
-    color: "white",
-    background: "#6366f1",
-    border: "none",
-    borderRadius: 8,
-    cursor: "pointer",
-};
-
-// CHANGED: Canvas now manages the list of canvases and which one is open
-export default function Canvas() {
+function CanvasApp() {
+    const { confirm, prompt, toast } = useDialogs();
     const [canvases, setCanvases] = useState<CanvasInfo[]>([]);
     const [activeId, setActiveId] = useState("");
     const [ready, setReady] = useState(false);
+    const [settingsOpen, setSettingsOpen] = useState(false);
 
     useEffect(() => {
         const list = loadCanvasList();
@@ -213,34 +216,50 @@ export default function Canvas() {
         } catch {}
     }
 
-    function newCanvas() {
-        const name = window.prompt("Name for the new canvas:", "Untitled");
-        if (!name || !name.trim()) return;
-        const created = { id: crypto.randomUUID(), name: name.trim() };
+    async function newCanvas() {
+        const name = await prompt({
+            title: "New canvas",
+            label: "Name",
+            defaultValue: "Untitled",
+            confirmLabel: "Create",
+        });
+        if (!name) return;
+        const created = { id: crypto.randomUUID(), name };
         const list = [...canvases, created];
         setCanvases(list);
         saveList(list);
         switchTo(created.id);
+        toast(`Created "${name}"`);
     }
 
-    function renameCanvas() {
+    async function renameCanvas() {
         const current = canvases.find((c) => c.id === activeId);
-        const name = window.prompt("Rename canvas:", current?.name ?? "");
-        if (!name || !name.trim()) return;
-        const list = canvases.map((c) =>
-            c.id === activeId ? { ...c, name: name.trim() } : c
-        );
+        const name = await prompt({
+            title: "Rename canvas",
+            label: "Name",
+            defaultValue: current?.name ?? "",
+            confirmLabel: "Rename",
+        });
+        if (!name) return;
+        const list = canvases.map((c) => (c.id === activeId ? { ...c, name } : c));
         setCanvases(list);
         saveList(list);
+        toast("Canvas renamed");
     }
 
-    function deleteCanvas() {
+    async function deleteCanvas() {
         if (canvases.length <= 1) {
-            window.alert("You need at least one canvas.");
+            toast("You need at least one canvas.");
             return;
         }
         const current = canvases.find((c) => c.id === activeId);
-        if (!window.confirm(`Delete "${current?.name}"? This can't be undone.`)) return;
+        const ok = await confirm({
+            title: `Delete "${current?.name}"?`,
+            message: "Every node on this canvas will be permanently removed. This can't be undone.",
+            confirmLabel: "Delete canvas",
+            danger: true,
+        });
+        if (!ok) return;
         const list = canvases.filter((c) => c.id !== activeId);
         try {
             localStorage.removeItem(NODES_PREFIX + activeId);
@@ -248,51 +267,39 @@ export default function Canvas() {
         setCanvases(list);
         saveList(list);
         switchTo(list[0].id);
+        toast("Canvas deleted");
     }
 
     if (!ready) return null;
 
     return (
         <>
-            {/* NEW: canvas switcher, top right */}
-            <div
-                style={{
-                    position: "absolute",
-                    top: 16,
-                    right: 16,
-                    zIndex: 10,
-                    display: "flex",
-                    gap: 6,
-                }}
-            >
-                <select
-                    value={activeId}
-                    onChange={(e) => switchTo(e.target.value)}
-                    style={{
-                        padding: "6px 10px",
-                        fontSize: 13,
-                        color: "#1f2937",
-                        background: "white",
-                        border: "1px solid #e5e7eb",
-                        borderRadius: 8,
-                        cursor: "pointer",
-                    }}
-                >
-                    {canvases.map((c) => (
-                        <option key={c.id} value={c.id}>
-                            {c.name}
-                        </option>
-                    ))}
-                </select>
-                <button onClick={newCanvas} style={toolbarButton}>+ New</button>
-                <button onClick={renameCanvas} style={toolbarButton}>Rename</button>
-                <button onClick={deleteCanvas} style={toolbarButton}>Delete</button>
-            </div>
+            <TopBar
+                canvases={canvases}
+                activeId={activeId}
+                onSwitch={switchTo}
+                onNew={newCanvas}
+                onRename={renameCanvas}
+                onDelete={deleteCanvas}
+                onOpenSettings={() => setSettingsOpen(true)}
+            />
 
             {/* key makes React rebuild the canvas fresh when you switch */}
             <ReactFlowProvider key={activeId}>
                 <CanvasInner canvasId={activeId} />
             </ReactFlowProvider>
+
+            <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
         </>
+    );
+}
+
+export default function Canvas() {
+    return (
+        <SettingsProvider>
+            <DialogProvider>
+                <CanvasApp />
+            </DialogProvider>
+        </SettingsProvider>
     );
 }
