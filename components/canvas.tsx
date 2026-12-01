@@ -12,13 +12,15 @@ import {
 import "@xyflow/react/dist/style.css";
 import ChecklistNode from "./nodes/checklistNode";
 import NoteNode from "./nodes/note";
+import CalendarNode from "./nodes/calendarNode";
 
-const nodeTypes = { checklist: ChecklistNode, note: NoteNode};
+const nodeTypes = { checklist: ChecklistNode, note: NoteNode, calendar: CalendarNode};
 
 // FIX: moved out of addChecklist to the top level so the menu can see it
 const nodeOptions = [
-    { type: "checklist", label: "checklist" },
-    { type: "note", label: "note"},
+    { type: "checklist", label: "checklist", width: 250, height: 250 },
+    { type: "note", label: "note", width: 250, height: 250},
+    { type: "calendar", label: "calendar", width: 360, height: 400}
 ];
 
 // NEW: storage layout
@@ -95,15 +97,12 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
     }, [nodes, loaded, canvasId]);
 
 
-    function addNode(type: string) { // FIX: renamed from addChecklist so it matches the menu
+    function addNode({ type, width, height }: { type: string; width: number; height: number}) { // FIX: renamed from addChecklist so it matches the menu
         // Center of the visible canvas, converted to canvas coordinates
         const center = screenToFlowPosition({
             x: window.innerWidth / 2,
             y: window.innerHeight / 2,
         });
-
-        const width = 250;
-        const height = 250;
 
         const offset = (nodes.length % 5) * 24;
 
@@ -139,7 +138,7 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
                             <button
                                 key={o.type}
                                 onClick={() => {
-                                    addNode(o.type);
+                                    addNode(o);
                                     setMenuOpen(false);
                                 }}
                                 style={{

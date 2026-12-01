@@ -1,9 +1,14 @@
 "use client";
 import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 
+import { useMemo } from "react";
+import { findDatesInText, formatDate } from "@/lib/dates";
+
+
 type NoteData = {
     title?: string;
     text?: string;
+    dueDate?: string;
 };
 
 export default function NoteNode({ id, data, selected }: NodeProps) {
@@ -11,6 +16,11 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
     const d = data as NoteData;
     const title = d.title ?? "Note";
     const text = d.text ?? "";
+
+    const suggestions = useMemo(
+        () => findDatesInText(`${title}\n${text}`).filter((f) => f.iso !== d.dueDate),
+        [title, text, d.dueDate]
+    );
 
     return (
         <>
@@ -76,6 +86,48 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                         🗑
                     </button>
                 </div>
+
+                <input
+                    type="date"
+                    className="nodrag"
+                    value={d.dueDate ?? ""}
+                    onChange={(e) => updateNodeData(id, { dueDate: e.target.value })}
+                    style={{
+                        alignSelf: "flex-start",
+                        fontSize: 8,
+                        color: "#6b7280",
+                        background: "#f9fafb",
+                        border: "1px solid #e5e7eb",
+                        borderRadius: 6,
+                        padding: "2px 5px",
+                        marginBottom: 8,
+                        colorScheme: "light",
+                    }}
+                />
+
+                {suggestions.length > 0 && (
+                    <div className="nodrag" style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}>
+                        {suggestions.map((s) => (
+                            <button
+                                key={s.iso}
+                                onClick={() => updateNodeData(id, { dueDate: s.iso })}
+                                title={`Found "${s.text}". Put this note on the calendar.`}
+                                style={{
+                                    fontSize: 10,
+                                    color: "#4338ca",
+                                    background: "#eef2ff",
+                                    border: "none",
+                                    borderRadius: 6,
+                                    padding: "2px 8px",
+                                    cursor: "pointer",
+                                }}
+                            >
+                                Add {formatDate(s.iso)}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
 
                 {/* Body: fills the remaining space and scrolls when long */}
                 <textarea
