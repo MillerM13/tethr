@@ -147,6 +147,16 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
                 })}
             </div>
 
+            {loaded && nodes.length === 0 && (
+                <div className="tt-empty">
+                    <h2>Start your canvas</h2>
+                    <p>
+                        Add a checklist, note, or calendar from the toolbar below. Drag, resize, and arrange
+                        them however you like.
+                    </p>
+                </div>
+            )}
+
             <ReactFlow
                 nodes={nodes}
                 edges={edges}

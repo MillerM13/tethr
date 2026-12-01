@@ -57,14 +57,14 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                 isVisible={selected}
                 minWidth={200}
                 minHeight={160}
-                lineStyle={{ borderColor: "#6366f1" }}
-                handleStyle={{ background: "#6366f1", width: 8, height: 8, borderRadius: 2 }}
+                lineStyle={{ borderColor: "var(--n-accent)" }}
+                handleStyle={{ background: "var(--n-accent)", width: 8, height: 8, borderRadius: 2 }}
             />
             <div
                 style={{
-                    background: "#ffffff",
-                    color: "#1f2937",
-                    border: "1px solid #e5e7eb",
+                    background: "var(--n-bg)",
+                    color: "var(--n-text)",
+                    border: "1px solid var(--n-border)",
                     borderRadius: 12,
                     boxShadow: "0 4px 14px rgba(0, 0, 0, 0.18)",
                     width: "100%",
@@ -95,7 +95,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                 fontSize: 16,
                 fontWeight: 600,
                 lineHeight: 1.2,
-                color: "#1f2937",
+                color: "var(--n-text)",
                 background: "transparent",
                 border: "none",
                 outline: "none",
@@ -108,7 +108,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
             }}
         />
                         {items.length > 0 && (
-                            <span style={{ fontSize: 12, color: "#9ca3af", whiteSpace: "nowrap", lineHeight: "20px" }}>
+                            <span style={{ fontSize: 12, color: "var(--n-faint)", whiteSpace: "nowrap", lineHeight: "20px" }}>
                 {doneCount}/{items.length}
             </span>
                         )}
@@ -119,7 +119,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                             style={{
                                 background: "none",
                                 border: "none",
-                                color: "#9ca3af",
+                                color: "var(--n-faint)",
                                 cursor: "pointer",
                                 fontSize: 11,
                                 padding: "0 2px",
@@ -144,7 +144,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                             width: "100%",
                             fontSize: 8,
                             lineHeight: 1.3,
-                            color: "#6b7280",
+                            color: "var(--n-dim)",
                             background: "transparent",
                             border: "none",
                             outline: "none",
@@ -168,9 +168,9 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                     style={{
                         alignSelf: "flex-start",
                         fontSize: 8,
-                        color: "#6b7280",
-                        background: "#f9fafb",
-                        border: "1px solid #e5e7eb",
+                        color: "var(--n-dim)",
+                        background: "var(--n-input)",
+                        border: "1px solid var(--n-border)",
                         borderRadius: 6,
                         padding: "2px 5px",
                         marginBottom: 6,
@@ -186,12 +186,12 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                         flex: 1,
                         overflowY: "auto",
                         scrollbarWidth: "thin",
-                        scrollbarColor: "#d1d5db transparent",
+                        scrollbarColor: "var(--n-scroll) transparent",
                         marginBottom: 10,
                     }}
                 >
                     {items.length === 0 && (
-                        <div style={{ fontSize: 11, color: "#9ca3af", padding: "6px 0" }}>
+                        <div style={{ fontSize: 11, color: "var(--n-faint)", padding: "6px 0" }}>
                             Nothing here yet. Add your first item below.
                         </div>
                     )}
@@ -209,14 +209,14 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                                 type="checkbox"
                                 checked={item.done}
                                 onChange={() => toggle(item.id)}
-                                style={{ accentColor: "#6366f1", width: 16, height: 16, cursor: "pointer" }}
+                                style={{ accentColor: "var(--n-accent)", width: 16, height: 16, cursor: "pointer" }}
                             />
                             <span style={{ flex: 1, fontSize: 11, lineHeight: 1.3, wordBreak: "break-word" }}>
                                 <span
                                     style={{
-                                        color: item.done ? "#9ca3af" : "#1f2937",
+                                        color: item.done ? "var(--n-faint)" : "var(--n-text)",
                                         backgroundImage: item.done
-                                            ? "linear-gradient(#9ca3af, #9ca3af)"
+                                            ? "linear-gradient(var(--n-faint), var(--n-faint))"
                                             : "none",
                                         backgroundSize: "100% 1px",
                                         backgroundRepeat: "no-repeat",
@@ -234,7 +234,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                                 style={{
                                     background: "none",
                                     border: "none",
-                                    color: "#9ca3af",
+                                    color: "var(--n-faint)",
                                     cursor: "pointer",
                                     fontSize: 11,
                                     padding: "2px 6px",
@@ -260,9 +260,9 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                             minWidth: 0,
                             padding: "4px 6px",
                             fontSize: 11,
-                            color: "#1f2937",
-                            background: "#f9fafb",
-                            border: "1px solid #e5e7eb",
+                            color: "var(--n-text)",
+                            background: "var(--n-input)",
+                            border: "1px solid var(--n-border)",
                             borderRadius: 8,
                             outline: "none",
                         }}
@@ -274,7 +274,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                             fontSize: 11,
                             fontWeight: 500,
                             color: "white",
-                            background: "#6366f1",
+                            background: "var(--n-accent)",
                             border: "none",
                             borderRadius: 8,
                             cursor: "pointer",

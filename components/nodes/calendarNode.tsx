@@ -22,7 +22,7 @@ const VIEWS: View[] = ["year", "month", "week", "day"];
 const ghostButton: CSSProperties = {
     background: "none",
     border: "none",
-    color: "#6b7280",
+    color: "var(--n-dim)",
     cursor: "pointer",
     fontSize: 14,
     padding: "2px 8px",
@@ -112,8 +112,8 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                 style={{
                     textAlign: "left",
                     border: "none",
-                    background: "#eef2ff",
-                    color: "#4338ca",
+                    background: "var(--n-accent-soft)",
+                    color: "var(--n-accent-text)",
                     borderRadius: 6,
                     padding: "3px 8px",
                     fontSize: 11,
@@ -155,7 +155,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                                 setView("month");
                             }}
                             style={{
-                                border: isCurrent ? "1px solid #6366f1" : "1px solid #e5e7eb",
+                                border: isCurrent ? "1px solid var(--n-accent)" : "1px solid var(--n-border)",
                                 background: "#fff",
                                 borderRadius: 10,
                                 cursor: "pointer",
@@ -165,12 +165,12 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                                 justifyContent: "center",
                                 gap: 4,
                                 padding: 6,
-                                color: isCurrent ? "#4f46e5" : "#1f2937",
+                                color: isCurrent ? "var(--n-accent-text)" : "var(--n-text)",
                                 fontFamily: "inherit",
                             }}
                         >
                             <span style={{ fontSize: 13, fontWeight: 600 }}>{name.slice(0, 3)}</span>
-                            <span style={{ fontSize: 10, color: count ? "#6366f1" : "#d1d5db" }}>
+                            <span style={{ fontSize: 10, color: count ? "var(--n-accent)" : "var(--n-scroll)" }}>
                                 {count ? `${count} item${count > 1 ? "s" : ""}` : "none"}
                             </span>
                         </button>
@@ -216,8 +216,8 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                         fontSize: 11,
                         fontWeight: isToday ? 600 : 400,
                         textAlign: "center",
-                        background: isToday ? "#6366f1" : "transparent",
-                        color: isToday ? "#fff" : inMonth ? "#1f2937" : "#d1d5db",
+                        background: isToday ? "var(--n-accent)" : "transparent",
+                        color: isToday ? "#fff" : inMonth ? "var(--n-text)" : "var(--n-scroll)",
                     }}
                 >
                     {d.getDate()}
@@ -226,7 +226,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                     {items.slice(0, 3).map((e) => (
                         <span
                             key={e.id}
-                            style={{ width: 4, height: 4, borderRadius: 2, background: "#6366f1" }}
+                            style={{ width: 4, height: 4, borderRadius: 2, background: "var(--n-accent)" }}
                         />
                     ))}
                 </span>
@@ -256,7 +256,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                             textAlign: "center",
                             fontSize: 10,
                             fontWeight: 600,
-                            color: "#9ca3af",
+                            color: "var(--n-faint)",
                             padding: "2px 0",
                         }}
                     >
@@ -276,7 +276,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                             style={{
                                 border: "none",
                                 background: "none",
-                                color: "#a5b4fc",
+                                color: "var(--n-accent-light)",
                                 cursor: "pointer",
                                 fontSize: 13,
                                 borderRadius: 4,
@@ -310,7 +310,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                                 alignItems: "flex-start",
                                 gap: 8,
                                 padding: "4px 0",
-                                borderBottom: "1px solid #f3f4f6",
+                                borderBottom: "1px solid var(--n-hover)",
                             }}
                         >
                             <button
@@ -335,7 +335,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                                     style={{
                                         display: "block",
                                         fontSize: 9,
-                                        color: "#9ca3af",
+                                        color: "var(--n-faint)",
                                         textTransform: "uppercase",
                                     }}
                                 >
@@ -346,7 +346,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                                         display: "block",
                                         fontSize: 14,
                                         fontWeight: 600,
-                                        color: isToday ? "#6366f1" : "#1f2937",
+                                        color: isToday ? "var(--n-accent)" : "var(--n-text)",
                                     }}
                                 >
                                     {d.getDate()}
@@ -363,7 +363,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                                 }}
                             >
                                 {items.length === 0 ? (
-                                    <span style={{ fontSize: 11, color: "#d1d5db" }}>Nothing scheduled</span>
+                                    <span style={{ fontSize: 11, color: "var(--n-scroll)" }}>Nothing scheduled</span>
                                 ) : (
                                     items.map(renderChip)
                                 )}
@@ -386,7 +386,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
-                        color: "#9ca3af",
+                        color: "var(--n-faint)",
                         fontSize: 12,
                     }}
                 >
@@ -406,9 +406,9 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                             flexDirection: "column",
                             gap: 2,
                             textAlign: "left",
-                            border: "1px solid #e0e7ff",
-                            background: "#eef2ff",
-                            color: "#3730a3",
+                            border: "1px solid var(--n-accent-soft-2)",
+                            background: "var(--n-accent-soft)",
+                            color: "var(--n-accent-text)",
                             borderRadius: 10,
                             padding: "8px 10px",
                             cursor: "pointer",
@@ -416,7 +416,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                         }}
                     >
                         <span style={{ fontSize: 13, fontWeight: 600 }}>{e.title}</span>
-                        <span style={{ fontSize: 10, color: "#6b7280", textTransform: "capitalize" }}>
+                        <span style={{ fontSize: 10, color: "var(--n-dim)", textTransform: "capitalize" }}>
                             {e.type}
                         </span>
                     </button>
@@ -431,16 +431,16 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                 isVisible={selected}
                 minWidth={300}
                 minHeight={340}
-                lineStyle={{ borderColor: "#6366f1" }}
-                handleStyle={{ background: "#6366f1", width: 8, height: 8, borderRadius: 2 }}
+                lineStyle={{ borderColor: "var(--n-accent)" }}
+                handleStyle={{ background: "var(--n-accent)", width: 8, height: 8, borderRadius: 2 }}
             />
             <style>{`
                 .cal-btn { transition: background 120ms ease, color 120ms ease; }
-                .cal-btn:hover:not(:disabled) { background: #f3f4f6 !important; }
+                .cal-btn:hover:not(:disabled) { background: var(--n-hover) !important; }
                 .cal-day { transition: background 120ms ease; }
-                .cal-day:hover { background: #eef2ff !important; }
+                .cal-day:hover { background: var(--n-accent-soft) !important; }
                 .cal-chip { transition: background 120ms ease; }
-                .cal-chip:hover { background: #e0e7ff !important; }
+                .cal-chip:hover { background: var(--n-accent-soft-2) !important; }
                 .cal-fade { animation: calfade 160ms ease; }
                 @keyframes calfade {
                     from { opacity: 0; transform: translateY(3px); }
@@ -449,9 +449,9 @@ export default function CalendarNode({ id, selected }: NodeProps) {
             `}</style>
             <div
                 style={{
-                    background: "#ffffff",
-                    color: "#1f2937",
-                    border: "1px solid #e5e7eb",
+                    background: "var(--n-bg)",
+                    color: "var(--n-text)",
+                    border: "1px solid var(--n-border)",
                     borderRadius: 12,
                     boxShadow: "0 4px 14px rgba(0, 0, 0, 0.18)",
                     width: "100%",
@@ -477,7 +477,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                             textAlign: "left",
                             fontSize: 15,
                             fontWeight: 600,
-                            color: "#1f2937",
+                            color: "var(--n-text)",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
                             whiteSpace: "nowrap",
@@ -503,7 +503,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                         className="cal-btn"
                         aria-label="Delete calendar"
                         onClick={removeNode}
-                        style={{ ...ghostButton, fontSize: 11, color: "#9ca3af" }}
+                        style={{ ...ghostButton, fontSize: 11, color: "var(--n-faint)" }}
                     >
                         🗑
                     </button>
@@ -516,7 +516,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                         gap: 2,
                         padding: 2,
                         marginBottom: 8,
-                        background: "#f3f4f6",
+                        background: "var(--n-hover)",
                         borderRadius: 8,
                     }}
                 >
@@ -534,8 +534,8 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                                 cursor: "pointer",
                                 textTransform: "capitalize",
                                 fontFamily: "inherit",
-                                background: view === v ? "#ffffff" : "transparent",
-                                color: view === v ? "#4f46e5" : "#6b7280",
+                                background: view === v ? "var(--n-bg)" : "transparent",
+                                color: view === v ? "var(--n-accent-text)" : "var(--n-dim)",
                                 boxShadow: view === v ? "0 1px 2px rgba(0,0,0,0.12)" : "none",
                                 transition: "background 120ms ease, color 120ms ease",
                             }}

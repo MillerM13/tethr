@@ -1,5 +1,5 @@
 :root {
-    --ui-bg: #ffffff;
+    --ui-bg: var(--n-bg);
     --ui-bg-subtle: #f9fafb;
     --ui-bg-hover: #f3f4f6;
     --ui-glass: rgba(255, 255, 255, 0.85);
@@ -223,3 +223,49 @@
     .tt-settings-nav { flex: 0 0 auto; flex-direction: row; overflow-x: auto; padding: 12px; border-right: none; border-bottom: 1px solid var(--ui-border); }
     .tt-settings-heading { display: none; }
 }
+
+/* ---------- Node theming ---------- */
+:root { color-scheme: light dark; }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+:root {
+    --n-bg: light-dark(#ffffff, #1f1f25);
+    --n-text: light-dark(#1f2937, #f3f4f6);
+    --n-dim: light-dark(#6b7280, #9ca3af);
+    --n-faint: light-dark(#9ca3af, #6b7280);
+    --n-border: light-dark(#e5e7eb, #3a3a42);
+    --n-input: light-dark(#f9fafb, #2a2a31);
+    --n-hover: light-dark(#f3f4f6, #2f2f36);
+    --n-scroll: light-dark(#d1d5db, #4b5563);
+    --n-accent: light-dark(#6366f1, #818cf8);
+}
+
+/* Each node type gets its own accent color */
+.react-flow__node-note { --n-accent: light-dark(#d97706, #fbbf24); }
+.react-flow__node-calendar { --n-accent: light-dark(#0891b2, #22d3ee); }
+
+/* Shades derived from each node's accent (must be defined on the node itself) */
+:root,
+.react-flow__node {
+    --n-accent-soft: color-mix(in srgb, var(--n-accent) 12%, transparent);
+    --n-accent-soft-2: color-mix(in srgb, var(--n-accent) 22%, transparent);
+    --n-accent-text: color-mix(in srgb, var(--n-accent) 70%, var(--n-text));
+    --n-accent-light: color-mix(in srgb, var(--n-accent) 55%, transparent);
+}
+
+/* Nodes fade in (opacity only, because React Flow positions nodes with transform) */
+.react-flow__node { animation: tt-fade 180ms ease; }
+@media (prefers-reduced-motion: reduce) {
+    .react-flow__node { animation: none; }
+}
+
+/* Welcome card on an empty canvas */
+.tt-empty {
+    position: absolute; inset: 0; z-index: 5;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px; text-align: center; pointer-events: none;
+    font-family: system-ui, sans-serif; color: var(--ui-dim);
+}
+.tt-empty h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; color: var(--ui-text); }
+.tt-empty p { margin: 0; max-width: 340px; font-size: 14px; line-height: 1.5; }

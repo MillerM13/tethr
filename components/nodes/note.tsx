@@ -32,14 +32,14 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                 isVisible={selected}
                 minWidth={200}
                 minHeight={140}
-                lineStyle={{ borderColor: "#6366f1" }}
-                handleStyle={{ background: "#6366f1", width: 8, height: 8, borderRadius: 2 }}
+                lineStyle={{ borderColor: "var(--n-accent)" }}
+                handleStyle={{ background: "var(--n-accent)", width: 8, height: 8, borderRadius: 2 }}
             />
             <div
                 style={{
-                    background: "#ffffff",
-                    color: "#1f2937",
-                    border: "1px solid #e5e7eb",
+                    background: "var(--n-bg)",
+                    color: "var(--n-text)",
+                    border: "1px solid var(--n-border)",
                     borderRadius: 12,
                     boxShadow: "0 4px 14px rgba(0, 0, 0, 0.18)",
                     width: "100%",
@@ -63,7 +63,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                             minWidth: 0,
                             fontSize: 16,
                             fontWeight: 600,
-                            color: "#1f2937",
+                            color: "var(--n-text)",
                             background: "transparent",
                             border: "none",
                             outline: "none",
@@ -77,7 +77,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                         style={{
                             background: "none",
                             border: "none",
-                            color: "#9ca3af",
+                            color: "var(--n-faint)",
                             cursor: "pointer",
                             fontSize: 11,
                             padding: "0 2px",
@@ -95,9 +95,9 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                     style={{
                         alignSelf: "flex-start",
                         fontSize: 8,
-                        color: "#6b7280",
-                        background: "#f9fafb",
-                        border: "1px solid #e5e7eb",
+                        color: "var(--n-dim)",
+                        background: "var(--n-input)",
+                        border: "1px solid var(--n-border)",
                         borderRadius: 6,
                         padding: "2px 5px",
                         marginBottom: 8,
@@ -114,8 +114,8 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                                 title={`Found "${s.text}". Put this note on the calendar.`}
                                 style={{
                                     fontSize: 10,
-                                    color: "#4338ca",
-                                    background: "#eef2ff",
+                                    color: "var(--n-accent-text)",
+                                    background: "var(--n-accent-soft)",
                                     border: "none",
                                     borderRadius: 6,
                                     padding: "2px 8px",
@@ -141,7 +141,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                         width: "100%",
                         fontSize: 11,
                         lineHeight: 1.4,
-                        color: "#1f2937",
+                        color: "var(--n-text)",
                         background: "transparent",
                         border: "none",
                         outline: "none",
@@ -149,7 +149,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                         resize: "none",
                         fontFamily: "inherit",
                         scrollbarWidth: "thin",
-                        scrollbarColor: "#d1d5db transparent",
+                        scrollbarColor: "var(--n-scroll) transparent",
                     }}
                 />
             </div>
