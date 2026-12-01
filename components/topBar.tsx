@@ -24,16 +24,18 @@ type TopBarProps = {
 function useDismiss(open: boolean, close: () => void, ref: RefObject<HTMLElement | null>) {
     useEffect(() => {
         if (!open) return;
-        const onDown = (e: MouseEvent) => {
+        const onDown = (e: PointerEvent) => {
             if (!ref.current?.contains(e.target as Node)) close();
         };
         const onKey = (e: KeyboardEvent) => {
             if (e.key === "Escape") close();
         };
-        document.addEventListener("mousedown", onDown);
+        // Capture phase (the `true`): the canvas stops mouse events from bubbling,
+        // so a normal listener would never hear clicks on it
+        document.addEventListener("pointerdown", onDown, true);
         document.addEventListener("keydown", onKey);
         return () => {
-            document.removeEventListener("mousedown", onDown);
+            document.removeEventListener("pointerdown", onDown, true);
             document.removeEventListener("keydown", onKey);
         };
     }, [open, close, ref]);
