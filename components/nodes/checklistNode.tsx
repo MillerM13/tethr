@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
-import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react"; // CHANGED: added useReactFlow
+import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
+import { itemStatus, nextStatus, statusInfo, type Status } from "./status"; // STATUS
 
-type Item = { id: string; text: string; done: boolean };
+type Item = { id: string; text: string; done: boolean; status?: Status }; // STATUS
 
-// NEW: shape of the data stored on the node
 type ChecklistData = {
     title?: string;
     description?: string;
@@ -16,27 +16,32 @@ function autoGrow(el: HTMLTextAreaElement) {
     el.style.height = el.scrollHeight + "px";
 }
 
-export default function ChecklistNode({ id, data, selected }: NodeProps) { // CHANGED: added id, data
-    // CHANGED: title, description, and items now come from node data instead of useState
+export default function ChecklistNode({ id, data, selected }: NodeProps) {
     const { updateNodeData, deleteElements } = useReactFlow();
     const d = data as ChecklistData;
     const title = d.title ?? "Checklist";
     const description = d.description ?? "";
     const items = d.items ?? [];
 
-    const [text, setText] = useState(""); // stays local
+    const [text, setText] = useState("");
 
     function addItem() {
         if (!text.trim()) return;
         updateNodeData(id, {
-            items: [...items, { id: crypto.randomUUID(), text: text.trim(), done: false }],
+            items: [
+                ...items,
+                { id: crypto.randomUUID(), text: text.trim(), done: false, status: "todo" }, // STATUS
+            ],
         });
         setText("");
     }
 
-    function toggle(itemId: string) {
+    // STATUS: replaces toggle(). `done` is kept in sync with the status.
+    function setStatus(itemId: string, status: Status) {
         updateNodeData(id, {
-            items: items.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)),
+            items: items.map((i) =>
+                i.id === itemId ? { ...i, status, done: status === "done" } : i
+            ),
         });
     }
 
@@ -44,7 +49,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
         updateNodeData(id, { items: items.filter((i) => i.id !== itemId) });
     }
 
-    const doneCount = items.filter((i) => i.done).length;
+    const doneCount = items.filter((i) => itemStatus(i) === "done").length; // STATUS
 
     return (
         <>
@@ -74,38 +79,38 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                 {/* Header */}
                 <div style={{ marginBottom: 8 }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-        <textarea
-            className="nodrag"
-            rows={1}
-            value={title}
-            ref={(el) => { if (el) autoGrow(el); }}
-            onChange={(e) => {
-                updateNodeData(id, { title: e.target.value }); // CHANGED: was setTitle
-                autoGrow(e.target);
-            }}
-            placeholder="Title"
-            style={{
-                flex: 1,
-                minWidth: 0,
-                fontSize: 16,
-                fontWeight: 600,
-                lineHeight: 1.2,
-                color: "#1f2937",
-                background: "transparent",
-                border: "none",
-                outline: "none",
-                padding: 0,
-                margin: 0,
-                resize: "none",
-                overflow: "hidden",
-                fontFamily: "inherit",
-                wordBreak: "break-word",
-            }}
-        />
+                        <textarea
+                            className="nodrag"
+                            rows={1}
+                            value={title}
+                            ref={(el) => { if (el) autoGrow(el); }}
+                            onChange={(e) => {
+                                updateNodeData(id, { title: e.target.value });
+                                autoGrow(e.target);
+                            }}
+                            placeholder="Title"
+                            style={{
+                                flex: 1,
+                                minWidth: 0,
+                                fontSize: 16,
+                                fontWeight: 600,
+                                lineHeight: 1.2,
+                                color: "#1f2937",
+                                background: "transparent",
+                                border: "none",
+                                outline: "none",
+                                padding: 0,
+                                margin: 0,
+                                resize: "none",
+                                overflow: "hidden",
+                                fontFamily: "inherit",
+                                wordBreak: "break-word",
+                            }}
+                        />
                         {items.length > 0 && (
                             <span style={{ fontSize: 12, color: "#9ca3af", whiteSpace: "nowrap", lineHeight: "20px" }}>
-                {doneCount}/{items.length}
-            </span>
+                                {doneCount}/{items.length}
+                            </span>
                         )}
 
                         <button
@@ -126,7 +131,6 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                         >
                             🗑
                         </button>
-
                     </div>
                     <textarea
                         className="nodrag"
@@ -134,7 +138,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                         value={description}
                         ref={(el) => { if (el) autoGrow(el); }}
                         onChange={(e) => {
-                            updateNodeData(id, { description: e.target.value }); // CHANGED: was setDescription
+                            updateNodeData(id, { description: e.target.value });
                             autoGrow(e.target);
                         }}
                         placeholder="Add a description..."
@@ -173,56 +177,81 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                             Nothing here yet. Add your first item below.
                         </div>
                     )}
-                    {items.map((item) => (
-                        <div
-                            key={item.id}
-                            style={{
-                                display: "flex",
-                                alignItems: "center",
-                                gap: 8,
-                                padding: "5px 0",
-                            }}
-                        >
-                            <input
-                                type="checkbox"
-                                checked={item.done}
-                                onChange={() => toggle(item.id)}
-                                style={{ accentColor: "#6366f1", width: 16, height: 16, cursor: "pointer" }}
-                            />
-                            <span style={{ flex: 1, fontSize: 11, lineHeight: 1.3, wordBreak: "break-word" }}>
-                                <span
-                                    style={{
-                                        color: item.done ? "#9ca3af" : "#1f2937",
-                                        backgroundImage: item.done
-                                            ? "linear-gradient(#9ca3af, #9ca3af)"
-                                            : "none",
-                                        backgroundSize: "100% 1px",
-                                        backgroundRepeat: "no-repeat",
-                                        backgroundPosition: "0 58%",
-                                        boxDecorationBreak: "clone",
-                                        WebkitBoxDecorationBreak: "clone",
-                                    }}
-                                >
-                                    {item.text}
-                                </span>
-                            </span>
-                            <button
-                                onClick={() => remove(item.id)}
-                                aria-label="Remove item"
+                    {items.map((item) => {
+                        const status = itemStatus(item); // STATUS
+                        const info = statusInfo(status); // STATUS
+                        const isDone = status === "done"; // STATUS
+                        return (
+                            <div
+                                key={item.id}
                                 style={{
-                                    background: "none",
-                                    border: "none",
-                                    color: "#9ca3af",
-                                    cursor: "pointer",
-                                    fontSize: 11,
-                                    padding: "2px 6px",
-                                    borderRadius: 6,
+                                    display: "flex",
+                                    alignItems: "center",
+                                    gap: 8,
+                                    padding: "5px 0",
                                 }}
                             >
-                                ✕
-                            </button>
-                        </div>
-                    ))}
+                                <input
+                                    type="checkbox"
+                                    checked={isDone}
+                                    onChange={() => setStatus(item.id, isDone ? "todo" : "done")}
+                                    style={{ accentColor: "#6366f1", width: 16, height: 16, cursor: "pointer" }}
+                                />
+                                <span style={{ flex: 1, fontSize: 11, lineHeight: 1.3, wordBreak: "break-word" }}>
+                                    <span
+                                        style={{
+                                            color: isDone ? "#9ca3af" : "#1f2937",
+                                            backgroundImage: isDone
+                                                ? "linear-gradient(#9ca3af, #9ca3af)"
+                                                : "none",
+                                            backgroundSize: "100% 1px",
+                                            backgroundRepeat: "no-repeat",
+                                            backgroundPosition: "0 58%",
+                                            boxDecorationBreak: "clone",
+                                            WebkitBoxDecorationBreak: "clone",
+                                        }}
+                                    >
+                                        {item.text}
+                                    </span>
+                                </span>
+
+                                {/* STATUS: click to cycle To Do -> In Progress -> Completed */}
+                                <button
+                                    onClick={() => setStatus(item.id, nextStatus(status))}
+                                    title="Click to change status"
+                                    style={{
+                                        fontSize: 9,
+                                        fontWeight: 500,
+                                        color: info.color,
+                                        background: info.bg,
+                                        border: "none",
+                                        borderRadius: 999,
+                                        padding: "2px 7px",
+                                        cursor: "pointer",
+                                        whiteSpace: "nowrap",
+                                    }}
+                                >
+                                    {info.label}
+                                </button>
+
+                                <button
+                                    onClick={() => remove(item.id)}
+                                    aria-label="Remove item"
+                                    style={{
+                                        background: "none",
+                                        border: "none",
+                                        color: "#9ca3af",
+                                        cursor: "pointer",
+                                        fontSize: 11,
+                                        padding: "2px 6px",
+                                        borderRadius: 6,
+                                    }}
+                                >
+                                    ✕
+                                </button>
+                            </div>
+                        );
+                    })}
                 </div>
 
                 {/* Add row */}

@@ -3,12 +3,13 @@ import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 
 import { useMemo } from "react";
 import { findDatesInText, formatDate } from "@/lib/dates";
-
+import { STATUSES, type Status } from "./status"; // STATUS
 
 type NoteData = {
     title?: string;
     text?: string;
     dueDate?: string;
+    status?: Status;
 };
 
 export default function NoteNode({ id, data, selected }: NodeProps) {
@@ -16,6 +17,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
     const d = data as NoteData;
     const title = d.title ?? "Note";
     const text = d.text ?? "";
+    const status: Status = d.status ?? "todo";
 
     const suggestions = useMemo(
         () => findDatesInText(`${title}\n${text}`).filter((f) => f.iso !== d.dueDate),
@@ -87,6 +89,32 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                     </button>
                 </div>
 
+                {/* STATUS: To Do / In Progress / Completed */}
+                <div className="nodrag" style={{ display: "flex", gap: 4, marginBottom: 8 }}>
+                    {STATUSES.map((s) => {
+                        const active = s.id === status;
+                        return (
+                            <button
+                                key={s.id}
+                                onClick={() => updateNodeData(id, { status: s.id })}
+                                style={{
+                                    fontSize: 9,
+                                    fontWeight: 500,
+                                    color: active ? s.color : "#9ca3af",
+                                    background: active ? s.bg : "#f9fafb",
+                                    border: `1px solid ${active ? s.color : "#e5e7eb"}`,
+                                    borderRadius: 999,
+                                    padding: "2px 8px",
+                                    cursor: "pointer",
+                                    whiteSpace: "nowrap",
+                                }}
+                            >
+                                {s.label}
+                            </button>
+                        );
+                    })}
+                </div>
+
                 <input
                     type="date"
                     className="nodrag"
@@ -127,7 +155,6 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                         ))}
                     </div>
                 )}
-
 
                 {/* Body: fills the remaining space and scrolls when long */}
                 <textarea

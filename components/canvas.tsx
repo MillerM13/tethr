@@ -13,17 +13,18 @@ import "@xyflow/react/dist/style.css";
 import ChecklistNode from "./nodes/checklistNode";
 import NoteNode from "./nodes/note";
 import CalendarNode from "./nodes/calendarNode";
+import KanbanNode from "./nodes/kanban";
 
-const nodeTypes = { checklist: ChecklistNode, note: NoteNode, calendar: CalendarNode};
+const nodeTypes = { checklist: ChecklistNode, note: NoteNode, calendar: CalendarNode, kanban: KanbanNode };
 
-// FIX: moved out of addChecklist to the top level so the menu can see it
 const nodeOptions = [
     { type: "checklist", label: "checklist", width: 250, height: 250 },
-    { type: "note", label: "note", width: 250, height: 250},
-    { type: "calendar", label: "calendar", width: 360, height: 400}
+    { type: "note", label: "note", width: 250, height: 250 },
+    { type: "calendar", label: "calendar", width: 360, height: 400 },
+    { type: "kanban", label: "kanban board", width: 780, height: 520 },
 ];
 
-// NEW: storage layout
+// Storage layout
 //   nodepad-canvases       -> [{ id, name }, ...]
 //   nodepad-active         -> id of the canvas currently open
 //   nodepad-nodes-<id>     -> the nodes for that canvas
@@ -32,7 +33,7 @@ const ACTIVE_KEY = "nodepad-active";
 const NODES_PREFIX = "nodepad-nodes-";
 const OLD_KEY = "nodepad-nodes"; // from before multiple canvases existed
 
-type CanvasInfo = { id: string; name: string }; // NEW
+type CanvasInfo = { id: string; name: string };
 
 const startingNodes: Node[] = [
     {
@@ -44,7 +45,23 @@ const startingNodes: Node[] = [
     },
 ];
 
-// CHANGED: loads the nodes for one specific canvas
+// STATUS: the board no longer parents nodes. If a saved canvas still has nodes
+// attached to a board from the drag-in version, release them where they appear.
+function detachFromBoards(nodes: Node[]): Node[] {
+    return nodes.map((n) => {
+        if (!n.parentId) return n;
+        const parent = nodes.find((p) => p.id === n.parentId);
+        return {
+            ...n,
+            parentId: undefined,
+            position: {
+                x: n.position.x + (parent?.position.x ?? 0),
+                y: n.position.y + (parent?.position.y ?? 0),
+            },
+        };
+    });
+}
+
 function loadNodes(canvasId: string): Node[] {
     try {
         const saved = localStorage.getItem(NODES_PREFIX + canvasId);
@@ -54,7 +71,6 @@ function loadNodes(canvasId: string): Node[] {
     return canvasId === "default" ? startingNodes : [];
 }
 
-// NEW: load the canvas list, creating a default one (and migrating old data) if needed
 function loadCanvasList(): CanvasInfo[] {
     try {
         const saved = localStorage.getItem(LIST_KEY);
@@ -75,16 +91,15 @@ function saveList(list: CanvasInfo[]) {
     } catch {}
 }
 
-// CHANGED: takes the canvas id as a prop
 function CanvasInner({ canvasId }: { canvasId: string }) {
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [loaded, setLoaded] = useState(false);
-    const [menuOpen, setMenuOpen] = useState(false); // FIX: this state was missing
+    const [menuOpen, setMenuOpen] = useState(false);
     const { screenToFlowPosition } = useReactFlow();
 
     // Load once after first render (localStorage doesn't exist on the server)
     useEffect(() => {
-        setNodes(loadNodes(canvasId));
+        setNodes(detachFromBoards(loadNodes(canvasId))); // STATUS
         setLoaded(true);
     }, [setNodes, canvasId]);
 
@@ -96,8 +111,7 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
         } catch {}
     }, [nodes, loaded, canvasId]);
 
-
-    function addNode({ type, width, height }: { type: string; width: number; height: number}) { // FIX: renamed from addChecklist so it matches the menu
+    function addNode({ type, width, height }: { type: string; width: number; height: number }) {
         // Center of the visible canvas, converted to canvas coordinates
         const center = screenToFlowPosition({
             x: window.innerWidth / 2,
@@ -110,7 +124,7 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
             id: crypto.randomUUID(),
             type,
             // Subtract half the size so the node's center lands on the view's center
-            position: { x: center.x - width / 2 + offset, y: center.y - height / 2 + offset},
+            position: { x: center.x - width / 2 + offset, y: center.y - height / 2 + offset },
             data: {},
             style: { width, height },
         };
@@ -118,7 +132,7 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
     }
 
     return (
-        <div style={{ width: "100vw", height: "100vh" }}> {/* FIX: restored the outer wrapper */}
+        <div style={{ width: "100vw", height: "100vh" }}>
             <div style={{ position: "absolute", top: 16, left: 16, zIndex: 10 }}>
                 <button onClick={() => setMenuOpen(!menuOpen)} style={toolbarButton}>
                     + Add
@@ -159,7 +173,6 @@ function CanvasInner({ canvasId }: { canvasId: string }) {
                     </div>
                 )}
             </div>
-            {/* FIX: removed the stray `)}` and the old "+ Checklist" button */}
             <ReactFlow
                 nodes={nodes}
                 onNodesChange={onNodesChange}
@@ -185,7 +198,7 @@ const toolbarButton: React.CSSProperties = {
     cursor: "pointer",
 };
 
-// CHANGED: Canvas now manages the list of canvases and which one is open
+// Canvas manages the list of canvases and which one is open
 export default function Canvas() {
     const [canvases, setCanvases] = useState<CanvasInfo[]>([]);
     const [activeId, setActiveId] = useState("");
@@ -254,7 +267,6 @@ export default function Canvas() {
 
     return (
         <>
-            {/* NEW: canvas switcher, top right */}
             <div
                 style={{
                     position: "absolute",
