@@ -3,8 +3,9 @@ import { useState } from "react";
 import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 import {useOverFlowing} from "@/lib/useOverFlowing"; // CHANGED: added useReactFlow
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
+import { StatusBar, itemStatus, type Status } from "./status";
 
-type Item = { id: string; text: string; done: boolean };
+type Item = { id: string; text: string; done: boolean; status?: Status };
 
 // NEW: shape of the data stored on the node
 type ChecklistData = {
@@ -34,22 +35,27 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
     function addItem() {
         if (!text.trim()) return;
         updateNodeData(id, {
-            items: [...items, { id: crypto.randomUUID(), text: text.trim(), done: false }],
+            items: [...items, { id: crypto.randomUUID(), text: text.trim(), done: false, status: "todo" }],
         });
         setText("");
     }
 
-    function toggle(itemId: string) {
+    // `done` is kept in sync with status so the checkbox and the status bar always agree
+    function setStatus(itemId: string, status: Status) {
         updateNodeData(id, {
-            items: items.map((i) => (i.id === itemId ? { ...i, done: !i.done } : i)),
+            items: items.map((i) => (i.id === itemId ? { ...i, status, done: status === "done" } : i)),
         });
+    }
+
+    function toggle(item: Item) {
+        setStatus(item.id, itemStatus(item) === "done" ? "todo" : "done");
     }
 
     function remove(itemId: string) {
         updateNodeData(id, { items: items.filter((i) => i.id !== itemId) });
     }
 
-    const doneCount = items.filter((i) => i.done).length;
+    const doneCount = items.filter((i) => itemStatus(i) === "done").length;
 
     return (
         <>
@@ -195,27 +201,29 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                             Nothing here yet. Add your first item below.
                         </div>
                     )}
-                    {items.map((item) => (
+                    {items.map((item) => {
+                        const status = itemStatus(item);
+                        const done = status === "done";
+                        return (
+                        <div key={item.id} style={{ padding: "5px 0" }}>
                         <div
-                            key={item.id}
                             style={{
                                 display: "flex",
                                 alignItems: "center",
                                 gap: 8,
-                                padding: "5px 0",
                             }}
                         >
                             <input
                                 type="checkbox"
-                                checked={item.done}
-                                onChange={() => toggle(item.id)}
+                                checked={done}
+                                onChange={() => toggle(item)}
                                 style={{ accentColor: "var(--n-accent)", width: 16, height: 16, cursor: "pointer" }}
                             />
                             <span style={{ flex: 1, fontSize: 11, lineHeight: 1.3, wordBreak: "break-word" }}>
                                 <span
                                     style={{
-                                        color: item.done ? "var(--n-faint)" : "var(--n-text)",
-                                        backgroundImage: item.done
+                                        color: done ? "var(--n-faint)" : "var(--n-text)",
+                                        backgroundImage: done
                                             ? "linear-gradient(var(--n-faint), var(--n-faint))"
                                             : "none",
                                         backgroundSize: "100% 1px",
@@ -244,7 +252,12 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                                 ✕
                             </button>
                         </div>
-                    ))}
+                        <div style={{ marginLeft: 24, marginTop: 4 }}>
+                            <StatusBar compact value={status} onChange={(s) => setStatus(item.id, s)} />
+                        </div>
+                        </div>
+                        );
+                    })}
                 </div>
 
                 {/* Add row */}

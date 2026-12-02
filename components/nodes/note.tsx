@@ -5,12 +5,14 @@ import { useMemo } from "react";
 import { findDatesInText, formatDate } from "@/lib/dates";
 import {useOverFlowing} from "@/lib/useOverFlowing";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
+import { StatusBar, isStatus } from "./status";
 
 
 type NoteData = {
     title?: string;
     text?: string;
     dueDate?: string;
+    status?: string;
 };
 
 export default function NoteNode({ id, data, selected }: NodeProps) {
@@ -105,6 +107,13 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                     }}
                 />
 
+                <div style={{ marginBottom: 8 }}>
+                    <StatusBar
+                        value={isStatus(d.status) ? d.status : "todo"}
+                        onChange={(status) => updateNodeData(id, { status })}
+                    />
+                </div>
+
                 {suggestions.length > 0 && (
                     <div className="nodrag" style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}>
                         {suggestions.map((s) => (
@@ -132,7 +141,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                 {/* Body: fills the remaining space and scrolls when long */}
                 <textarea
                     ref={bodyRef}
-                    className={`nodrag${bodyOverflowing ? "nowheel" : ""}`}
+                    className={`nodrag${bodyOverflowing ? " nowheel" : ""}`}
                     value={text}
                     onChange={(e) => updateNodeData(id, { text: e.target.value })}
                     placeholder="Write something..."

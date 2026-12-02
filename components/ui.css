@@ -244,6 +244,7 @@
 /* Each node type gets its own accent color */
 .react-flow__node-note { --n-accent: light-dark(#d97706, #fbbf24); }
 .react-flow__node-calendar { --n-accent: light-dark(#0891b2, #22d3ee); }
+.react-flow__node-kanban { --n-accent: light-dark(#16a34a, #4ade80); }
 
 /* Shades derived from each node's accent (must be defined on the node itself) */
 :root,

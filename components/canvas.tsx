@@ -15,7 +15,7 @@ import {
     type Edge,
     type Node,
 } from "@xyflow/react";
-import { CalendarDays, FileText, ListChecks } from "lucide-react";
+import { CalendarDays, FileText, ListChecks, SquareKanban } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./ui.css";
 import { MIGRATED_PREFIX } from "@/lib/storageKeys";
@@ -33,6 +33,7 @@ import {
 import ChecklistNode from "./nodes/checklistNode";
 import NoteNode from "./nodes/note";
 import CalendarNode from "./nodes/calendarNode";
+import KanbanNode from "./nodes/kanbanNode";
 import TopBar, { type SaveStatus } from "./topBar";
 import SettingsModal from "./ui/settingsModal";
 import AuthModal from "./ui/authModal";
@@ -40,12 +41,18 @@ import { AuthProvider, useAuth } from "./auth";
 import { SettingsProvider, useSettings } from "./settings";
 import { DialogProvider, useDialogs } from "./ui/dialogs";
 
-const nodeTypes = { checklist: ChecklistNode, note: NoteNode, calendar: CalendarNode };
+const nodeTypes = {
+    checklist: ChecklistNode,
+    note: NoteNode,
+    calendar: CalendarNode,
+    kanban: KanbanNode,
+};
 
 const nodeOptions = [
     { type: "checklist", label: "Checklist", icon: ListChecks, width: 250, height: 250 },
     { type: "note", label: "Note", icon: FileText, width: 250, height: 250 },
     { type: "calendar", label: "Calendar", icon: CalendarDays, width: 360, height: 400 },
+    { type: "kanban", label: "Kanban", icon: SquareKanban, width: 560, height: 380 },
 ];
 
 function CanvasInner({
@@ -193,7 +200,7 @@ function CanvasInner({
                 <div className="tt-empty">
                     <h2>Start your canvas</h2>
                     <p>
-                        Add a checklist, note, or calendar from the toolbar below. Drag, resize, and
+                        Add a checklist, note, calendar, or kanban board from the toolbar below. Drag, resize, and
                         arrange them however you like.
                     </p>
                 </div>
@@ -230,7 +237,13 @@ function CanvasInner({
                         pannable
                         zoomable
                         nodeColor={(n) =>
-                            n.type === "calendar" ? "#a5b4fc" : n.type === "note" ? "#fcd34d" : "#6366f1"
+                            n.type === "calendar"
+                                ? "#a5b4fc"
+                                : n.type === "note"
+                                  ? "#fcd34d"
+                                  : n.type === "kanban"
+                                    ? "#86efac"
+                                    : "#6366f1"
                         }
                     />
                 )}
