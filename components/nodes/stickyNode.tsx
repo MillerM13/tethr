@@ -1,7 +1,7 @@
 "use client";
 import { Check, Focus, Link2, Pin, StickyNote, Trash2, Wand2 } from "lucide-react";
 import { NodeResizer, useReactFlow, type Node, type NodeProps } from "@xyflow/react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { MenuItem, MenuShell } from "@/components/contextMenu";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
@@ -67,7 +67,7 @@ function sizeFor(text: string) {
 }
 
 export default function StickyNode({ id, data, selected }: NodeProps) {
-    const { updateNodeData, deleteElements, getNodes, setNodes } = useReactFlow();
+    const { updateNodeData, deleteElements, getNodes } = useReactFlow();
     const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
     const flyTo = useFlyTo();
     const text = typeof data?.text === "string" ? data.text : "";
@@ -112,21 +112,6 @@ export default function StickyNode({ id, data, selected }: NodeProps) {
         return () => clearTimeout(timer);
     }, [fresh, id, updateNodeData]);
 
-    // Grow taller as you type (up to the max size), so long notes don't need a scrollbar
-    useLayoutEffect(() => {
-        const el = field.current;
-        if (!el) return;
-        const extra = el.scrollHeight - el.clientHeight;
-        if (extra <= 1) return;
-        setNodes((ns) =>
-            ns.map((n) => {
-                if (n.id !== id) return n;
-                const h = Number(n.style?.height) || n.measured?.height || 120;
-                const next = Math.min(MAX_H, Math.ceil(h + extra));
-                return next > h ? { ...n, style: { ...n.style, height: next } } : n;
-            })
-        );
-    }, [text, id, setNodes]);
 
     // The "which node is this about?" menu: the closest nodes, nearest first
     const nearby = menuAt
