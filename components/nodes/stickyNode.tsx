@@ -8,11 +8,12 @@ import { useFromNodes } from "@/lib/useFromNodes";
 import { describeNode } from "@/lib/nodeText";
 import { stuckTo } from "@/lib/tidy";
 import { preConfirmed } from "@/lib/deleteConfirm";
+import { isDraggingNode, lastPressedNode } from "@/lib/useDragAnywhere";
 
 // A quick note: jot something down, usually about the node next to it.
-// It drags like every other node (hand cursor). Double-click it, or select it and
-// press Enter, to type. A brand-new one opens ready to type, and one left empty
-// removes itself when you click away, so a stray S press leaves nothing behind.
+// It works like a Note: click the text to type, press and move anywhere to drag it.
+// A brand-new one opens ready to type, and if you click away without writing
+// anything it removes itself, so a stray S press leaves nothing behind.
 
 // Stickies that should open in typing mode the moment they appear (just added)
 const editOnMount = new Set<string>();
@@ -37,7 +38,7 @@ export default function StickyNode({ id, data, selected }: NodeProps) {
     const flyTo = useFlyTo();
     const text = typeof data?.text === "string" ? data.text : "";
     const removeNode = useDeleteNode(id, "quick note");
-    const [editing, setEditing] = useState(() => editOnMount.has(id));
+    const [fresh] = useState(() => editOnMount.has(id)); // just added, never written in
     const field = useRef<HTMLTextAreaElement>(null);
     useEffect(() => {
         editOnMount.delete(id);
@@ -55,10 +56,10 @@ export default function StickyNode({ id, data, selected }: NodeProps) {
         )
     );
 
-    // Typing mode: cursor at the end of the text. A brand-new node stays invisible for a
-    // moment while React Flow measures it, and hidden things can't take focus, so keep trying briefly.
+    // A new note opens with the cursor in it. A brand-new node stays invisible for a moment
+    // while React Flow measures it, and hidden things can't take focus, so keep trying briefly.
     useEffect(() => {
-        if (!editing) return;
+        if (!fresh) return;
         let tries = 0;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const focus = () => {
@@ -70,25 +71,13 @@ export default function StickyNode({ id, data, selected }: NodeProps) {
         };
         focus();
         return () => clearTimeout(timer);
-    }, [editing]);
+    }, [fresh]);
 
-    // Selected (not typing) + Enter starts typing, like renaming a file
-    useEffect(() => {
-        if (!selected || editing) return;
-        const onKey = (e: KeyboardEvent) => {
-            if (e.key !== "Enter" || e.ctrlKey || e.metaKey || e.altKey) return;
-            if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
-            if (document.documentElement.classList.contains("tt-presenting")) return;
-            e.preventDefault();
-            setEditing(true);
-        };
-        window.addEventListener("keydown", onKey);
-        return () => window.removeEventListener("keydown", onKey);
-    }, [selected, editing]);
-
-    async function stopEditing() {
-        setEditing(false);
-        if (text.trim()) return;
+    async function onLeave() {
+        // Only a note that was just added and never written in tidies itself away
+        if (!fresh || text.trim()) return;
+        // Pressing on the note itself (to drag it, say) or any drag isn't "leaving" it
+        if (isDraggingNode() || lastPressedNode() === id) return;
         // Nothing written: tidy it away without asking
         preConfirmed.add(id);
         await deleteElements({ nodes: [{ id }] });
@@ -113,7 +102,7 @@ export default function StickyNode({ id, data, selected }: NodeProps) {
             </div>
 
             <NodeResizer
-                isVisible={selected && !editing}
+                isVisible={selected}
                 minWidth={140}
                 minHeight={90}
                 maxWidth={420}
@@ -122,14 +111,7 @@ export default function StickyNode({ id, data, selected }: NodeProps) {
                 handleStyle={{ background: "var(--n-accent)", width: 8, height: 8, borderRadius: 2 }}
             />
 
-            <div
-                className={`tt-node-body tt-sticky${editing ? " editing" : ""}`}
-                style={{ "--tilt": `${tiltFor(id)}deg` } as CSSProperties}
-                onDoubleClick={(e) => {
-                    e.stopPropagation();
-                    setEditing(true);
-                }}
-            >
+            <div className="tt-node-body tt-sticky" style={{ "--tilt": `${tiltFor(id)}deg` } as CSSProperties}>
                 <div className="tt-sticky-head">
                     {host ? (
                         <button
@@ -152,15 +134,13 @@ export default function StickyNode({ id, data, selected }: NodeProps) {
                 </div>
                 <textarea
                     ref={field}
-                    className={`tt-sticky-text${editing ? " nodrag nowheel" : ""}`}
+                    className="nodrag nowheel tt-sticky-text"
                     data-size={sizeFor(text)}
                     value={text}
-                    readOnly={!editing}
-                    tabIndex={editing ? 0 : -1}
-                    placeholder={editing ? "Jot it down..." : "Double-click to write"}
+                    placeholder="Jot it down..."
                     aria-label="Quick note"
                     onChange={(e) => updateNodeData(id, { text: e.target.value })}
-                    onBlur={() => void stopEditing()}
+                    onBlur={() => void onLeave()}
                     onKeyDown={(e) => {
                         if (e.key === "Escape") {
                             e.preventDefault();

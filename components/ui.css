@@ -915,13 +915,12 @@ kbd {
 }
 .react-flow__node-sticky:hover .tt-sticky,
 .react-flow__node-sticky.selected .tt-sticky,
-.tt-sticky.editing {
+.tt-sticky:focus-within {
     rotate: 0deg; translate: 0 -1px;
     box-shadow: 0 1px 1px rgba(0, 0, 0, 0.1), 0 14px 18px -12px rgba(0, 0, 0, 0.5), 0 28px 32px -24px rgba(0, 0, 0, 0.35);
 }
 .react-flow__node-sticky.selected .tt-sticky { outline: 2px solid var(--n-accent); outline-offset: 3px; }
 .react-flow__node-sticky.dragging .tt-sticky { cursor: grabbing; }
-.tt-sticky.editing { cursor: auto; }
 
 .tt-sticky-head { display: flex; align-items: center; gap: 6px; min-height: 20px; margin-bottom: 4px; }
 .tt-sticky-label, .tt-sticky-host {
@@ -945,9 +944,8 @@ kbd {
 .tt-sticky-text {
     flex: 1; min-height: 0; width: 100%; resize: none; border: 0; outline: none; padding: 0; background: transparent;
     color: var(--ink); font-family: inherit; font-size: 14px; font-weight: 550; line-height: 1.35;
-    pointer-events: none; /* not typing: the whole note is a drag handle */
+    cursor: text;
 }
-.tt-sticky.editing .tt-sticky-text { pointer-events: auto; cursor: text; }
 .tt-sticky-text[data-size="l"] { font-size: clamp(15px, 8.5cqw, 21px); font-weight: 650; line-height: 1.25; letter-spacing: -0.01em; }
 .tt-sticky-text[data-size="s"] { font-size: 13px; font-weight: 500; }
 .tt-sticky-text::placeholder { color: color-mix(in srgb, var(--ink) 42%, transparent); font-weight: 500; font-size: 13px; }

@@ -49,7 +49,7 @@ import { loadPresentOptions, slideOrder, type PresentOptions } from "@/lib/prese
 import { animatePositions, tidyLayout } from "@/lib/tidy";
 import TemplatePicker from "./ui/templatePicker";
 import type { Template } from "@/lib/templates";
-import { onNodeDragStarted, useDragAnywhere } from "@/lib/useDragAnywhere";
+import { onNodeDragStarted, onNodeDragStopped, useDragAnywhere } from "@/lib/useDragAnywhere";
 import { isValidLink, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
 import { describeNode } from "@/lib/nodeText";
@@ -559,6 +559,7 @@ function CanvasInner({
                 onNodeDragStart={onNodeDragStarted}
                 // Dragging a quick note yourself lets it belong to whatever it's next to now
                 onNodeDragStop={(_, node) => {
+                    onNodeDragStopped();
                     if (node.type === "sticky" && (node.data as { attachedTo?: unknown }).attachedTo) {
                         setNodes((ns) =>
                             ns.map((n) => {
