@@ -18,7 +18,7 @@ import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { itemStatus } from "./status";
-import FarCard, { DateTile } from "./farCard";
+import FarCard, { DateTile, KindIcon } from "./farCard";
 
 type View = "agenda" | "year" | "month" | "week" | "day";
 type CalendarEvent = { id: string; title: string; type: string; iso: string; done: boolean };
@@ -597,11 +597,13 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                 className="tt-node-body"
                 style={{
                     zoom: scale,
-                    background: "var(--n-bg)",
+                    // A soft wash of the node's color and a stripe on top, matching its zoomed-out card
+                    background:
+                        "radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--n-accent) 11%, transparent), transparent 70%), var(--n-bg)",
                     color: "var(--n-text)",
-                    border: "1px solid var(--n-border)",
+                    border: "1px solid color-mix(in srgb, var(--n-accent) 18%, var(--n-border))",
                     borderRadius: 12,
-                    boxShadow: "0 4px 14px rgba(0, 0, 0, 0.18)",
+                    boxShadow: "inset 0 3px 0 var(--n-accent), 0 6px 18px -6px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.08)",
                     width: "100%",
                     height: "100%",
                     display: "flex",
@@ -613,6 +615,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
             >
                 {/* Header: title (click to zoom out), prev / today / next, delete */}
                 <div style={{ display: "flex", alignItems: "center", gap: 2, marginBottom: 8 }}>
+                    <KindIcon kind="calendar" />
                     <button
                         className="cal-btn"
                         onClick={zoomOut}

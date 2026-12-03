@@ -677,6 +677,7 @@ kbd {
     transition: width 300ms ease;
 }
 .tt-check-row { padding: 5px 6px; margin: 0 -6px; border-radius: 8px; transition: background 120ms ease; }
+.tt-check-row:first-child { margin-top: 2px; }
 .tt-check-row:hover { background: var(--n-hover); }
 .tt-node-trash {
     display: inline-flex; align-items: center; justify-content: center;

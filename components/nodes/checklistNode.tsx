@@ -245,9 +245,11 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                         flex: 1,
                         minHeight: 0,
                         overflowY: "auto",
+                        overflowX: "hidden",
+                        margin: "0 -6px 10px",
+                        padding: "0 6px",
                         scrollbarWidth: "thin",
                         scrollbarColor: "var(--n-scroll) transparent",
-                        marginBottom: 10,
                     }}
                 >
                     {items.length === 0 && (

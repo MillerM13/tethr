@@ -8,7 +8,7 @@ import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { STATUSES, isStatus, itemStatus, type Status } from "./status";
 import { BoardHandles, sidesFor, useLinkedIds } from "./links";
-import FarCard from "./farCard";
+import FarCard, { KindIcon } from "./farCard";
 
 type Card = {
     key: string; // unique across the board
@@ -261,11 +261,13 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
                 className="tt-node-body"
                 style={{
                     zoom: scale,
-                    background: "var(--n-bg)",
+                    // A soft wash of the node's color and a stripe on top, matching its zoomed-out card
+                    background:
+                        "radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--n-accent) 11%, transparent), transparent 70%), var(--n-bg)",
                     color: "var(--n-text)",
-                    border: "1px solid var(--n-border)",
+                    border: "1px solid color-mix(in srgb, var(--n-accent) 18%, var(--n-border))",
                     borderRadius: 12,
-                    boxShadow: "0 4px 14px rgba(0, 0, 0, 0.18)",
+                    boxShadow: "inset 0 3px 0 var(--n-accent), 0 6px 18px -6px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.08)",
                     width: "100%",
                     height: "100%",
                     display: "flex",
@@ -277,6 +279,7 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
             >
                 {/* Header */}
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+                    <KindIcon kind="kanban" />
                     <input
                         className="nodrag"
                         value={title}
