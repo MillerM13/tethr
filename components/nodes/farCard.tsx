@@ -133,3 +133,13 @@ export function DateTile({ date }: { date: Date }) {
         </span>
     );
 }
+
+// The small colored icon tile, shared with the full-size nodes so both views match
+export function KindIcon({ kind }: { kind: Kind }) {
+    const Icon = KINDS[kind].icon;
+    return (
+        <span className="tt-kind-icon" aria-hidden="true">
+            <Icon />
+        </span>
+    );
+}

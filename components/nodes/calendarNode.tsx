@@ -1,4 +1,5 @@
 "use client";
+import { Trash2 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { NodeResizer, useNodes, useReactFlow, type Node, type NodeProps } from "@xyflow/react";
 import {
@@ -647,12 +648,12 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                         </>
                     )}
                     <button
-                        className="cal-btn"
+                        className="cal-btn tt-node-trash"
                         aria-label="Delete calendar"
                         onClick={removeNode}
                         style={{ ...ghostButton, fontSize: 11, color: "var(--n-faint)" }}
                     >
-                        🗑
+                        <Trash2 size={13} />
                     </button>
                 </div>
 

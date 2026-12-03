@@ -1,4 +1,5 @@
 "use client";
+import { Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { NodeResizer, useNodes, useReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import { useOverFlowing } from "@/lib/useOverFlowing";
@@ -302,6 +303,7 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
                     <button
                         onClick={removeNode}
                         aria-label="Delete kanban board"
+                        className="tt-node-trash"
                         style={{
                             background: "none",
                             border: "none",
@@ -311,7 +313,7 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
                             padding: "0 2px",
                         }}
                     >
-                        🗑
+                        <Trash2 size={13} />
                     </button>
                 </div>
 

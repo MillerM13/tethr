@@ -1,4 +1,5 @@
 "use client";
+import { Trash2 } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 import {useOverFlowing} from "@/lib/useOverFlowing"; // CHANGED: added useReactFlow
@@ -6,7 +7,7 @@ import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, itemStatus, type Status } from "./status";
 import { ItemHandles, useIsOnBoard } from "./links";
-import FarCard from "./farCard";
+import FarCard, { KindIcon } from "./farCard";
 
 type Item = { id: string; text: string; done: boolean; status?: Status };
 
@@ -105,11 +106,13 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                 className="tt-node-body"
                 style={{
                     zoom: scale,
-                    background: "var(--n-bg)",
+                    // A soft wash of the node's color and a stripe on top, matching its zoomed-out card
+                    background:
+                        "radial-gradient(120% 55% at 0% 0%, color-mix(in srgb, var(--n-accent) 11%, transparent), transparent 70%), var(--n-bg)",
                     color: "var(--n-text)",
-                    border: "1px solid var(--n-border)",
+                    border: "1px solid color-mix(in srgb, var(--n-accent) 18%, var(--n-border))",
                     borderRadius: 12,
-                    boxShadow: "0 4px 14px rgba(0, 0, 0, 0.18)",
+                    boxShadow: "inset 0 3px 0 var(--n-accent), 0 6px 18px -6px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.08)",
                     width: "100%",
                     height: "100%",
                     display: "flex",
@@ -122,6 +125,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                 {/* Header (capped so a very long title can't push the list out of the node) */}
                 <div style={{ marginBottom: 8, flexShrink: 0, maxHeight: "45%", overflow: "hidden" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+        <KindIcon kind="checklist" />
         <textarea
             className="nodrag"
             rows={1}
@@ -160,6 +164,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                         <button
                             onClick={removeNode}
                             aria-label="Delete checklist"
+                            className="tt-node-trash"
                             style={{
                                 background: "none",
                                 border: "none",
@@ -169,7 +174,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                                 padding: "0 2px",
                             }}
                         >
-                            🗑
+                            <Trash2 size={13} />
                         </button>
 
                     </div>
@@ -207,6 +212,13 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                         }}
                     />
                 </div>
+
+                {/* How far along this list is */}
+                {items.length > 0 && (
+                    <div className="tt-progress" title={`${doneCount} of ${items.length} done`}>
+                        <span style={{ width: `${(doneCount / items.length) * 100}%` }} />
+                    </div>
+                )}
 
                 <input
                     type="date"
@@ -247,7 +259,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                         const status = itemStatus(item);
                         const done = status === "done";
                         return (
-                        <div key={item.id} style={{ padding: "5px 0" }}>
+                        <div key={item.id} className="tt-check-row">
                         <div
                             style={{
                                 display: "flex",
