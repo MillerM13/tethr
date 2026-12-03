@@ -18,6 +18,7 @@ const SIZE = {
     note: { width: 250, height: 250 },
     calendar: { width: 360, height: 400 },
     kanban: { width: 560, height: 380 },
+    sticky: { width: 200, height: 200 },
 };
 
 type Kind = keyof typeof SIZE;
@@ -105,6 +106,8 @@ export const TEMPLATES: Template[] = [
                 dueDate: due(9),
                 presentOrder: 7,
             }, { width: 680, height: 240 });
+            // A sticky on the last slide shows up with it when presenting
+            c.add("sticky", 1424, 744, { text: "Questions? Ask us anything!" }, { width: 190, height: 170 });
             return c.done();
         },
     },
@@ -149,6 +152,7 @@ export const TEMPLATES: Template[] = [
             lists.forEach((l) => c.link(l, board));
             c.add("note", 900, 0, { title: "Meeting notes", text: "Who's doing what:\n- \n- \n- " });
             c.add("note", 900, 290, { title: "Ideas", text: "" }, { width: 250, height: 200 });
+            c.add("sticky", 300, 600, { text: "Ask the professor about the rubric" }, { width: 190, height: 170 });
             c.add("calendar", 1180, 0);
             return c.done();
         },

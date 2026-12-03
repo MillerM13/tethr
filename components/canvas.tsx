@@ -15,7 +15,7 @@ import {
     type Edge,
     type Node,
 } from "@xyflow/react";
-import { CalendarDays, FileText, ListChecks, Lock, LockOpen, Maximize, Minus, Plus, SquareKanban } from "lucide-react";
+import { CalendarDays, FileText, ListChecks, Lock, LockOpen, Maximize, Minus, Plus, SquareKanban, StickyNote } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./ui.css";
 import { MIGRATED_PREFIX } from "@/lib/storageKeys";
@@ -34,6 +34,7 @@ import ChecklistNode from "./nodes/checklistNode";
 import NoteNode from "./nodes/note";
 import CalendarNode from "./nodes/calendarNode";
 import KanbanNode from "./nodes/kanbanNode";
+import StickyNode from "./nodes/stickyNode";
 import TopBar, { type SaveStatus } from "./topBar";
 import GridBackground from "./gridBackground";
 import CommandPalette from "./commandPalette";
@@ -62,6 +63,7 @@ const countSlides = (nodes: Node[]) => slideOrder(nodes).slides.length;
 function longestTitleWord(nodes: Node[]) {
     let longest = 6;
     for (const n of nodes) {
+        if (n.type === "sticky") continue;
         for (const word of describeNode(n).title.split(/\s+/)) longest = Math.max(longest, Math.min(word.length, 12));
     }
     return longest;
@@ -77,6 +79,7 @@ const nodeTypes = {
     note: NoteNode,
     calendar: CalendarNode,
     kanban: KanbanNode,
+    sticky: StickyNode,
 };
 
 // Must be a constant: a new object on every render would overwrite any
@@ -88,6 +91,7 @@ const nodeOptions: AddOption[] = [
     { type: "note", label: "Note", icon: FileText, width: 250, height: 250 },
     { type: "calendar", label: "Calendar", icon: CalendarDays, width: 360, height: 400 },
     { type: "kanban", label: "Kanban", icon: SquareKanban, width: 560, height: 380 },
+    { type: "sticky", label: "Sticky", icon: StickyNote, width: 200, height: 200 },
 ];
 
 type CanvasInnerProps = {
@@ -299,6 +303,12 @@ function CanvasInner({
         };
         // New nodes always land on top of anything you've rearranged
         setNodes((current) => [...current, { ...newNode, zIndex: topZ(current) + 1 }]);
+        // A new sticky is ready to type into, however it was added
+        if (type === "sticky") {
+            setTimeout(() => {
+                document.querySelector<HTMLTextAreaElement>(`.react-flow__node[data-id="${CSS.escape(newNode.id)}"] .tt-sticky-text`)?.focus();
+            }, 80);
+        }
         return newNode.id;
     }
 
@@ -317,7 +327,7 @@ function CanvasInner({
         };
     }, [loaded]);
 
-    function quickAdd(type: "note" | "checklist", data: Record<string, unknown> = {}, focus = true) {
+    function quickAdd(type: "note" | "checklist" | "sticky", data: Record<string, unknown> = {}, focus = true) {
         const option = nodeOptions.find((o) => o.type === type)!;
         const at = pointer.current ? screenToFlowPosition(pointer.current) : undefined;
         const id = addNode(option, at, data);
@@ -345,9 +355,10 @@ function CanvasInner({
         const onKey = (e: KeyboardEvent) => {
             if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || busy(e.target)) return;
             const k = e.key.toLowerCase();
-            if (k !== "n" && k !== "c") return;
+            const type = k === "n" ? "note" : k === "c" ? "checklist" : k === "s" ? "sticky" : null;
+            if (!type) return;
             e.preventDefault();
-            quickAddRef.current(k === "n" ? "note" : "checklist");
+            quickAddRef.current(type);
         };
         const onPaste = (e: ClipboardEvent) => {
             if (busy(e.target)) return;
@@ -389,7 +400,7 @@ function CanvasInner({
         const attempt = again ? lastTidy.current.attempt + 1 : 0;
         const { positions, layout, count } = tidyLayout(all, getEdges(), ids, attempt);
         if (!layout || positions.size === 0) {
-            const scope = ids ? all.filter((n) => ids.has(n.id)) : all;
+            const scope = (ids ? all.filter((n) => ids.has(n.id)) : all).filter((n) => n.type !== "sticky");
             if (scope.length > 0 && scope.every(isLocked)) {
                 toast(ids ? "Those nodes are locked · unlock them to tidy" : "Every node is locked · unlock to tidy", "error");
             } else if (scope.length === 0) {

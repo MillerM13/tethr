@@ -226,14 +226,77 @@ export function layoutsFor(nodes: Node[], edges: Edge[]): Layout[] {
 // Work out a layout. Locked nodes never move. Pass ids to tidy only some nodes.
 // `attempt` picks the next layout in line (pressing Tidy again cycles through them).
 export function tidyLayout(allNodes: Node[], edges: Edge[], ids?: Set<string>, attempt = 0) {
-    const nodes = readingOrder(allNodes.filter((n) => (!ids || ids.has(n.id)) && !isLocked(n)));
-    if (nodes.length === 0) return { positions: new Map() as Positions, layout: null, count: 0 };
-    const options = layoutsFor(nodes, edges);
+    // Sticky notes aren't laid out on their own; each one travels with the node it's on
+    const real = readingOrder(allNodes.filter((n) => (!ids || ids.has(n.id)) && !isLocked(n) && n.type !== "sticky"));
+    if (real.length === 0) return { positions: new Map() as Positions, layout: null, count: 0 };
+
+    const stickiesOf = new Map<string, Node[]>();
+    const inScope = new Set(real.map((n) => n.id));
+    for (const s of allNodes) {
+        if (s.type !== "sticky" || isLocked(s)) continue;
+        const host = stuckTo(s, allNodes);
+        if (host && inScope.has(host.id)) stickiesOf.set(host.id, [...(stickiesOf.get(host.id) ?? []), s]);
+    }
+
+    // Lay out each node as one block together with its stickies, so nothing lands under them
+    const blocks = real.map((n) => {
+        const group = [n, ...(stickiesOf.get(n.id) ?? [])];
+        if (group.length === 1) return n;
+        const x1 = Math.min(...group.map((g) => g.position.x));
+        const y1 = Math.min(...group.map((g) => g.position.y));
+        const x2 = Math.max(...group.map((g) => g.position.x + size(g).w));
+        const y2 = Math.max(...group.map((g) => g.position.y + size(g).h));
+        return { ...n, position: { x: x1, y: y1 }, measured: { width: x2 - x1, height: y2 - y1 } };
+    });
+
+    const options = layoutsFor(blocks, edges);
     const layout = options[attempt % options.length];
-    const origin = { x: Math.min(...nodes.map((n) => n.position.x)), y: Math.min(...nodes.map((n) => n.position.y)) };
-    const byId = new Map(nodes.map((n) => [n.id, n]));
-    const positions = layout.compute({ nodes, byId, edges, origin });
+    const origin = { x: Math.min(...blocks.map((n) => n.position.x)), y: Math.min(...blocks.map((n) => n.position.y)) };
+    const byId = new Map(blocks.map((n) => [n.id, n]));
+    const placed = layout.compute({ nodes: blocks, byId, edges, origin });
+
+    // Turn block positions back into node positions, and move each node's stickies by the same amount
+    const positions: Positions = new Map();
+    real.forEach((n, i) => {
+        const p = placed.get(n.id);
+        if (!p) return;
+        const dx = p.x - blocks[i].position.x;
+        const dy = p.y - blocks[i].position.y;
+        positions.set(n.id, { x: n.position.x + dx, y: n.position.y + dy });
+        for (const s of stickiesOf.get(n.id) ?? []) positions.set(s.id, { x: s.position.x + dx, y: s.position.y + dy });
+    });
     return { positions, layout, count: options.length };
+}
+
+// How far apart two nodes' edges are (0 when they touch), and how much they overlap
+function closeness(a: Node, b: Node) {
+    const sa = size(a);
+    const sb = size(b);
+    const ax2 = a.position.x + sa.w, ay2 = a.position.y + sa.h;
+    const bx2 = b.position.x + sb.w, by2 = b.position.y + sb.h;
+    const dx = Math.max(0, b.position.x - ax2, a.position.x - bx2);
+    const dy = Math.max(0, b.position.y - ay2, a.position.y - by2);
+    const overlapW = Math.max(0, Math.min(ax2, bx2) - Math.max(a.position.x, b.position.x));
+    const overlapH = Math.max(0, Math.min(ay2, by2) - Math.max(a.position.y, b.position.y));
+    return { gap: Math.hypot(dx, dy), overlap: overlapW * overlapH };
+}
+
+// The node a sticky note is "on": the closest non-sticky node within reach.
+// If it overlaps several, the one it covers the most.
+export function stuckTo(sticky: Node, nodes: Node[], reach = 160): Node | undefined {
+    let best: Node | undefined;
+    let bestGap = reach;
+    let bestOverlap = -1;
+    for (const n of nodes) {
+        if (n.type === "sticky" || n.id === sticky.id) continue;
+        const { gap, overlap } = closeness(sticky, n);
+        if (gap < bestGap || (gap === bestGap && overlap > bestOverlap)) {
+            best = n;
+            bestGap = gap;
+            bestOverlap = overlap;
+        }
+    }
+    return best;
 }
 
 // Glide nodes to new positions. Positions update every frame, so the links

@@ -5,6 +5,7 @@ const KIND: Record<string, string> = {
     note: "Note",
     calendar: "Calendar",
     kanban: "Kanban board",
+    sticky: "Sticky note",
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");
@@ -13,7 +14,9 @@ const str = (v: unknown) => (typeof v === "string" ? v : "");
 export function describeNode(n: Node): { title: string; kind: string; body: string } {
     const d = (n.data ?? {}) as Record<string, unknown>;
     const kind = KIND[n.type ?? ""] ?? n.type ?? "Node";
-    const title = str(d.title).trim() || kind;
+    // A sticky has no title, so its first line stands in for one
+    const firstLine = n.type === "sticky" ? str(d.text).trim().split("\n")[0].slice(0, 60) : "";
+    const title = str(d.title).trim() || firstLine || kind;
     const parts: string[] = [];
     if (Array.isArray(d.items)) {
         for (const item of d.items) parts.push(str((item as { text?: unknown })?.text));

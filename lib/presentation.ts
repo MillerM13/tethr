@@ -6,7 +6,11 @@ import { readingOrder } from "./layers";
 //   presentOrder = 0, 1, 2...  its slide position
 //   presentOrder = -1          skipped
 //   no presentOrder            not arranged yet, so it goes at the end in reading order
-const orderOf = (n: Node) => (n.data as { presentOrder?: unknown })?.presentOrder;
+//                              (sticky notes are annotations, so they start out skipped)
+const orderOf = (n: Node) => {
+    const order = (n.data as { presentOrder?: unknown })?.presentOrder;
+    return order === undefined && n.type === "sticky" ? -1 : order;
+};
 
 export function slideOrder(nodes: Node[]) {
     const reading = readingOrder(nodes);

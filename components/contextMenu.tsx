@@ -47,6 +47,7 @@ const TYPE_COLORS: Record<string, string> = {
     note: "#f59e0b",
     calendar: "#06b6d4",
     kanban: "#22c55e",
+    sticky: "#eab308",
 };
 
 export function accentOf(node: Node) {
@@ -299,7 +300,7 @@ export function PaneMenu({
             <div className="tt-ctx-label">Add here</div>
             {options.map((o) => {
                 const Icon = o.icon;
-                const hint = o.type === "note" ? "N" : o.type === "checklist" ? "C" : undefined;
+                const hint = o.type === "note" ? "N" : o.type === "checklist" ? "C" : o.type === "sticky" ? "S" : undefined;
                 return <Item key={o.type} icon={<Icon size={15} />} label={o.label} hint={hint} onClick={run(() => onAdd(o))} />;
             })}
             <div className="tt-ctx-sep" />

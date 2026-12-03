@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { useReactFlow, type Node, type Viewport } from "@xyflow/react";
 import { ChevronLeft, ChevronRight, Eye, EyeOff, GripVertical, Play, RotateCcw, X } from "lucide-react";
 import { describeNode } from "@/lib/nodeText";
+import { stuckTo } from "@/lib/tidy";
 import {
     clearSlideOrder,
     loadPresentOptions,
@@ -15,8 +16,8 @@ import { KindIcon } from "./nodes/farCard";
 import { accentOf } from "./contextMenu";
 
 type SetNodes = Dispatch<SetStateAction<Node[]>>;
-type Kind = "checklist" | "note" | "calendar" | "kanban";
-const KINDS = new Set(["checklist", "note", "calendar", "kanban"]);
+type Kind = "checklist" | "note" | "calendar" | "kanban" | "sticky";
+const KINDS = new Set(["checklist", "note", "calendar", "kanban", "sticky"]);
 
 // Same colors as each node type's accent in ui.css (or the node's own custom color)
 const TYPE_ACCENT: Record<string, string> = {
@@ -24,6 +25,7 @@ const TYPE_ACCENT: Record<string, string> = {
     note: "light-dark(#d97706, #fbbf24)",
     calendar: "light-dark(#0891b2, #22d3ee)",
     kanban: "light-dark(#16a34a, #4ade80)",
+    sticky: "light-dark(#eab308, #facc15)",
 };
 
 function NodeBadge({ node }: { node: Node }) {
@@ -250,6 +252,15 @@ export function Presenter({
     });
     const step = steps[index];
 
+    // Sticky notes stuck to the current slide's node come along with it: framed, and not dimmed
+    const companionKey = useMemo(() => {
+        if (step?.kind !== "node") return "";
+        return nodes
+            .filter((n) => n.type === "sticky" && n.id !== step.id && stuckTo(n, nodes)?.id === step.id)
+            .map((n) => n.id)
+            .join(",");
+    }, [step, nodes]);
+
     const exit = useCallback(() => {
         if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
         onExit();
@@ -294,9 +305,10 @@ export function Presenter({
         if (step.kind === "overview") {
             void fitView({ duration: 900, interpolate: "smooth", padding: "12%", maxZoom: 1 });
         } else {
-            void fitView({ nodes: [{ id: step.id }], duration: 900, interpolate: "smooth", padding: "14%", maxZoom: 1.6 });
+            const ids = [step.id, ...(companionKey ? companionKey.split(",") : [])];
+            void fitView({ nodes: ids.map((id) => ({ id })), duration: 900, interpolate: "smooth", padding: "14%", maxZoom: 1.6 });
         }
-    }, [step, fitView]);
+    }, [step, fitView, companionKey]);
 
     // Going fullscreen (or plugging into a projector) changes the screen size after the
     // first fly-in, so frame the current slide again whenever the window resizes
@@ -307,7 +319,10 @@ export function Presenter({
             if (t) clearTimeout(t);
             t = setTimeout(() => {
                 if (step.kind === "overview") void fitView({ duration: 250, padding: "12%", maxZoom: 1 });
-                else void fitView({ nodes: [{ id: step.id }], duration: 250, padding: "14%", maxZoom: 1.6 });
+                else {
+                    const ids = [step.id, ...(companionKey ? companionKey.split(",") : [])];
+                    void fitView({ nodes: ids.map((id) => ({ id })), duration: 250, padding: "14%", maxZoom: 1.6 });
+                }
             }, 120);
         };
         window.addEventListener("resize", refit);
@@ -315,7 +330,7 @@ export function Presenter({
             window.removeEventListener("resize", refit);
             if (t) clearTimeout(t);
         };
-    }, [step, fitView]);
+    }, [step, fitView, companionKey]);
 
     const go = useCallback((delta: number) => setIndex((i) => Math.min(steps.length - 1, Math.max(0, i + delta))), [steps.length]);
 
@@ -410,7 +425,7 @@ export function Presenter({
                     .tt-presenting .react-flow__node:not([data-id="${CSS.escape(step.id)}"]) * { pointer-events: none !important; }
                     .tt-presenting .react-flow__node[data-id="${CSS.escape(step.id)}"] { pointer-events: all !important; }
                     ${options.dimOthers ? `
-                    .tt-presenting .react-flow__node:not([data-id="${CSS.escape(step.id)}"]) { opacity: 0.16; filter: saturate(0.5) blur(1.5px); }
+                    .tt-presenting .react-flow__node${[step.id, ...(companionKey ? companionKey.split(",") : [])].map((id) => `:not([data-id="${CSS.escape(id)}"])`).join("")} { opacity: 0.16; filter: saturate(0.5) blur(1.5px); }
                     .tt-presenting .react-flow__edge { opacity: 0.2; }` : ""}`
                         : `.tt-presenting .react-flow__node, .tt-presenting .react-flow__node * { pointer-events: none !important; }`
                 }</style>
