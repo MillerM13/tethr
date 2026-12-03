@@ -223,13 +223,18 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
             <BoardHandles />
             <FarCard
                 id={id}
+                kind="kanban"
                 title={title.trim() || "Kanban"}
                 detail={
                     cards.length === 0
                         ? "No cards yet"
                         : STATUSES.map((s) => `${cards.filter((c) => c.status === s.value).length} ${s.label.toLowerCase()}`).join(" · ")
                 }
-                progress={cards.length ? cards.filter((c) => c.status === "done").length / cards.length : undefined}
+                segments={STATUSES.map((s) => ({
+                    value: cards.filter((c) => c.status === s.value).length,
+                    color: s.color,
+                    label: s.label.toLowerCase(),
+                }))}
             />
             <NodeResizer
                 isVisible={selected}

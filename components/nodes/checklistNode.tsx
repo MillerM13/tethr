@@ -6,7 +6,7 @@ import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, itemStatus, type Status } from "./status";
 import { ItemHandles, useIsOnBoard } from "./links";
-import FarCard, { dueText, joinParts } from "./farCard";
+import FarCard from "./farCard";
 
 type Item = { id: string; text: string; done: boolean; status?: Status };
 
@@ -85,8 +85,10 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
             <ItemHandles />
             <FarCard
                 id={id}
+                kind="checklist"
                 title={title.trim() || "Checklist"}
-                detail={joinParts(items.length ? `${doneCount}/${items.length} done` : "Empty checklist", dueText(d.dueDate))}
+                detail={items.length ? `${doneCount} of ${items.length} done` : "No items yet"}
+                due={doneCount === items.length && items.length > 0 ? undefined : d.dueDate}
                 progress={items.length ? doneCount / items.length : undefined}
             />
             <NodeResizer

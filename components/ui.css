@@ -513,45 +513,143 @@ kbd {
 /* ---------- Zoomed-out summary cards ----------
    Always rendered, invisible until the canvas gets "tt-far". The card is opaque and
    sits on top of the normal node, so only the card fades: in gently, out quickly.
-   The node underneath never fades, so there's no flash and nothing remounts. */
+   The node underneath never fades, so there's no flash and nothing remounts.
+   --u is "one pixel on screen" at any zoom; sizes are capped by the card's own size
+   (cqw/cqh) so text never spills out of a small node. */
 .tt-far-card {
-    position: absolute; inset: 0; z-index: 2;
-    display: flex; flex-direction: column; justify-content: center;
-    gap: calc(8px / var(--tt-zoom, 1));
-    padding: 0 8%; box-sizing: border-box;
-    background: var(--n-bg); border: 1px solid var(--n-border); border-radius: 12px;
-    border-left: max(4px, calc(5px / var(--tt-zoom, 1))) solid var(--n-accent);
-    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
-    container-type: size;
+    --u: calc(1px / var(--tt-zoom, 1));
+    position: absolute; inset: 0; z-index: 2; overflow: hidden;
+    box-sizing: border-box;
     font-family: var(--tt-font); color: var(--n-text);
+    background:
+        radial-gradient(130% 90% at 0% 0%, color-mix(in srgb, var(--n-accent) 20%, transparent), transparent 62%),
+        linear-gradient(180deg, transparent 55%, color-mix(in srgb, var(--n-accent) 7%, transparent)),
+        var(--n-bg);
+    border: 1px solid color-mix(in srgb, var(--n-accent) 30%, var(--n-border));
+    border-radius: 14px;
+    box-shadow:
+        inset 0 min(calc(4 * var(--u)), 2.5cqh) 0 var(--n-accent),
+        0 10px 30px -10px color-mix(in srgb, var(--n-accent) 45%, rgba(0, 0, 0, 0.35)),
+        0 2px 6px rgba(0, 0, 0, 0.12);
+    container-type: size;
     opacity: 0; pointer-events: none;
-    transition: opacity 110ms ease-out;
+    transition: opacity 110ms ease-out, box-shadow 160ms ease;
 }
-/* Big enough to read at any zoom, but never bigger than the card itself */
+/* Padding lives here (not on the card) so the card's full size is what the size rules measure */
+.tt-far-inner {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column; gap: min(calc(10 * var(--u)), 4cqh);
+    padding: min(calc(16 * var(--u)), 8cqw, 9cqh);
+}
+.tt-far-watermark {
+    position: absolute; right: -8cqmin; bottom: -10cqmin; width: 62cqmin; height: 62cqmin;
+    color: var(--n-accent); opacity: 0.08; stroke-width: 1.5; pointer-events: none;
+}
+.tt-far-top { position: relative; display: flex; align-items: center; gap: min(calc(8 * var(--u)), 3cqw); min-height: 0; }
+.tt-far-icon {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: min(calc(30 * var(--u)), 15cqw, 18cqh); aspect-ratio: 1;
+    border-radius: 28%; color: #fff;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--n-accent) 80%, #fff), var(--n-accent));
+    box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--n-accent) 70%, transparent);
+}
+.tt-far-icon svg { width: 58%; height: 58%; stroke-width: 2.25; }
+.tt-far-kind {
+    font-size: min(calc(11 * var(--u)), 6cqw, 8cqh); font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--n-accent-text);
+    white-space: nowrap;
+}
+.tt-far-due {
+    flex-shrink: 0; padding: 0.3em 0.75em; border-radius: 999px; white-space: nowrap;
+    font-size: min(calc(11 * var(--u)), 5.5cqw, 8cqh); font-weight: 600;
+    color: var(--n-dim); background: var(--n-hover);
+}
+.tt-far-due.near { color: var(--n-accent-text); background: var(--n-accent-soft-2); }
+.tt-far-due.soon { color: light-dark(#92400e, #fcd34d); background: light-dark(#fef3c7, rgba(251, 191, 36, 0.18)); }
+.tt-far-due.late { color: #fff; background: light-dark(#dc2626, #ef4444); }
+.tt-far-date {
+    display: inline-flex; flex-direction: column; align-items: center; flex-shrink: 0; overflow: hidden;
+    width: min(calc(40 * var(--u)), 18cqw, 24cqh);
+    border-radius: 18%; background: var(--n-bg); border: 1px solid var(--n-border);
+    box-shadow: 0 2px 6px -2px rgba(0, 0, 0, 0.2);
+}
+.tt-far-date span {
+    width: 100%; text-align: center; padding: 0.15em 0; color: #fff; background: light-dark(#ef4444, #dc2626);
+    font-size: min(calc(9 * var(--u)), 4.5cqw, 6cqh); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+}
+.tt-far-date strong { font-size: min(calc(18 * var(--u)), 9cqw, 12cqh); line-height: 1.25; }
+.tt-far-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: min(calc(6 * var(--u)), 2.5cqh); }
 .tt-far-title {
-    font-size: min(calc(20px / var(--tt-zoom, 1)), 18cqw, 34cqh);
-    font-weight: 700; line-height: 1.15; letter-spacing: -0.01em;
-    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
-    overflow-wrap: anywhere;
+    font-size: min(calc(22 * var(--u)), 15cqw, 22cqh); font-weight: 750; line-height: 1.12; letter-spacing: -0.015em;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere;
 }
 .tt-far-detail {
-    font-size: min(calc(13px / var(--tt-zoom, 1)), 10.5cqw, 16cqh);
-    color: var(--n-dim); line-height: 1.3;
+    font-size: min(calc(13 * var(--u)), 7.5cqw, 10cqh); font-weight: 500; color: var(--n-dim); line-height: 1.3;
     overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
 }
-.tt-far-bar {
-    height: min(calc(5px / var(--tt-zoom, 1)), 3cqh); border-radius: 999px; overflow: hidden;
-    background: var(--n-hover);
+.tt-far-preview {
+    font-size: min(calc(12 * var(--u)), 7cqw, 9cqh); color: var(--n-dim); line-height: 1.4; font-style: italic;
+    padding-left: 0.7em; border-left: max(2px, min(calc(3 * var(--u)), 1.2cqw)) solid var(--n-accent-soft-2);
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: pre-line;
 }
-.tt-far-bar span { display: block; height: 100%; background: var(--n-accent); border-radius: inherit; transition: width 200ms ease; }
+.tt-far-bottom { position: relative; display: flex; align-items: center; gap: min(calc(10 * var(--u)), 4cqw); }
+.tt-far-segments {
+    flex: 1; display: flex; gap: min(calc(3 * var(--u)), 1cqw);
+    height: min(calc(10 * var(--u)), 4cqh); border-radius: 999px; overflow: hidden;
+}
+.tt-far-segments span { min-width: 4%; border-radius: 999px; transition: flex-grow 300ms ease; }
+.tt-far-ring {
+    position: relative; margin-left: auto; flex-shrink: 0;
+    width: min(calc(46 * var(--u)), 24cqw, 30cqh); aspect-ratio: 1;
+}
+.tt-far-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.tt-far-ring circle { fill: none; stroke-width: 3.6; }
+.tt-far-ring .track { stroke: var(--n-hover); }
+.tt-far-ring .fill { stroke: var(--n-accent); stroke-linecap: round; transition: stroke-dasharray 300ms ease; }
+.tt-far-ring span {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: min(calc(11 * var(--u)), 6cqw, 8cqh); font-weight: 700;
+}
 
-.react-flow.tt-far .tt-far-card { opacity: 1; pointer-events: auto; cursor: grab; transition: opacity 220ms ease-in; }
+/* Small cards (most checklists and notes): drop the extras so the name can be big */
+@container (max-width: 330px) {
+    .tt-far-kind, .tt-far-preview { display: none; }
+    .tt-far-detail { -webkit-line-clamp: 1; }
+    .tt-far-title { font-size: min(calc(24 * var(--u)), 16cqw, 22cqh); -webkit-line-clamp: 2; }
+    .tt-far-icon { width: min(calc(30 * var(--u)), 17cqw, 20cqh); }
+    .tt-far-due { font-size: min(calc(12 * var(--u)), 7.5cqw, 9cqh); }
+    .tt-far-ring { width: min(calc(46 * var(--u)), 24cqw, 26cqh); }
+    /* The ring already says how far along it is */
+    .tt-far-inner:has(.tt-far-ring) .tt-far-detail { display: none; }
+    .tt-far-ring span { font-size: min(calc(12 * var(--u)), 7.5cqw, 9cqh); }
+}
+.react-flow.tt-far .tt-far-card { opacity: 1; pointer-events: auto; cursor: grab; transition: opacity 220ms ease-in, box-shadow 160ms ease; }
+.react-flow.tt-far .react-flow__node:hover .tt-far-card {
+    box-shadow:
+        inset 0 min(calc(4 * var(--u)), 2.5cqh) 0 var(--n-accent),
+        0 0 0 calc(3 * var(--u)) var(--n-accent-soft-2),
+        0 14px 34px -10px color-mix(in srgb, var(--n-accent) 55%, rgba(0, 0, 0, 0.35));
+}
+.react-flow.tt-far .react-flow__node.selected .tt-far-card {
+    box-shadow:
+        inset 0 min(calc(4 * var(--u)), 2.5cqh) 0 var(--n-accent),
+        0 0 0 calc(3 * var(--u)) var(--n-accent),
+        0 14px 34px -10px color-mix(in srgb, var(--n-accent) 55%, rgba(0, 0, 0, 0.35));
+}
 .react-flow.tt-far .tt-node-body { pointer-events: none; }
 .react-flow.tt-far .tt-handle,
 .react-flow.tt-far .react-flow__resize-control { visibility: hidden; }
-.react-flow.tt-far .react-flow__node.selected .tt-far-card { box-shadow: 0 0 0 calc(3px / var(--tt-zoom, 1)) var(--n-accent); }
 @media (prefers-reduced-motion: reduce) {
     .tt-far-card, .react-flow.tt-far .tt-far-card { transition: none; }
+}
+
+/* Lock badge stays in front of the summary card and stays readable when zoomed out */
+.react-flow__node.tt-locked::before { z-index: 3; }
+.react-flow.tt-far .react-flow__node.tt-locked::before {
+    width: calc(26px / var(--tt-zoom, 1)); height: calc(26px / var(--tt-zoom, 1));
+    top: calc(-11px / var(--tt-zoom, 1)); right: calc(-11px / var(--tt-zoom, 1));
+    background-size: 52%;
+    box-shadow: 0 calc(2px / var(--tt-zoom, 1)) calc(8px / var(--tt-zoom, 1)) rgba(0, 0, 0, 0.3);
 }
 
 /* Zoom level readout in the corner controls */

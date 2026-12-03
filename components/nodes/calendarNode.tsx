@@ -17,7 +17,7 @@ import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { itemStatus } from "./status";
-import FarCard, { joinParts } from "./farCard";
+import FarCard, { DateTile } from "./farCard";
 
 type View = "agenda" | "year" | "month" | "week" | "day";
 type CalendarEvent = { id: string; title: string; type: string; iso: string; done: boolean };
@@ -537,13 +537,15 @@ export default function CalendarNode({ id, selected }: NodeProps) {
         <>
             <FarCard
                 id={id}
-                title="Calendar"
-                detail={
-                    joinParts(
-                        next ? `Next: ${next.title}, ${relativeLabel(next.iso, todayISO).toLowerCase()}` : "Nothing coming up",
-                        overdue.length > 0 && `${overdue.length} overdue`
-                    )
-                }
+                kind="calendar"
+                title={next ? next.title : "Nothing coming up"}
+                detail={[
+                    next ? `Next up, ${relativeLabel(next.iso, todayISO).toLowerCase()}` : "You're all caught up",
+                    overdue.length > 0 ? `${overdue.length} overdue` : "",
+                ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                corner={<DateTile date={now} />}
             />
             <NodeResizer
                 isVisible={selected}

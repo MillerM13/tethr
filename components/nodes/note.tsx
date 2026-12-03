@@ -8,7 +8,7 @@ import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, isStatus } from "./status";
 import { ItemHandles, useIsOnBoard } from "./links";
-import FarCard, { dueText, joinParts } from "./farCard";
+import FarCard from "./farCard";
 
 
 type NoteData = {
@@ -39,8 +39,11 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
             <ItemHandles />
             <FarCard
                 id={id}
+                kind="note"
                 title={title.trim() || "Note"}
-                detail={joinParts(text.trim().split("\n")[0].slice(0, 80) || "Empty note", dueText(d.dueDate))}
+                preview={text.trim().slice(0, 160) || undefined}
+                detail={text.trim() ? undefined : "Empty note"}
+                due={d.status === "done" ? undefined : d.dueDate}
             />
             <NodeResizer
                 isVisible={selected}
