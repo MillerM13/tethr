@@ -70,7 +70,7 @@
     padding: 24px; box-sizing: border-box;
     color: var(--ui-text); background: var(--ui-bg);
     border: 1px solid var(--ui-border); border-radius: 16px; box-shadow: var(--ui-shadow);
-    font-family: system-ui, sans-serif;
+    font-family: var(--tt-font);
     animation: tt-pop 160ms ease;
 }
 .tt-modal.bare { padding: 0; }
@@ -107,7 +107,7 @@
     transform: translateX(-50%); pointer-events: none;
 }
 .tt-toast {
-    padding: 9px 16px; font-family: system-ui, sans-serif; font-size: 13px; font-weight: 500;
+    padding: 9px 16px; font-family: var(--tt-font); font-size: 13px; font-weight: 500;
     color: var(--ui-bg); background: var(--ui-text);
     border-radius: 999px; box-shadow: var(--ui-shadow-sm);
     animation: tt-pop 160ms ease;
@@ -119,7 +119,7 @@
     display: flex; align-items: center; gap: 8px; padding: 6px 8px;
     color: var(--ui-text); background: var(--ui-glass); backdrop-filter: blur(12px);
     border: 1px solid var(--ui-border); border-radius: 14px; box-shadow: var(--ui-shadow-sm);
-    font-family: system-ui, sans-serif;
+    font-family: var(--tt-font);
 }
 .tt-brand { display: flex; align-items: center; gap: 8px; padding: 0 6px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .tt-logo { width: 18px; height: 18px; border-radius: 6px; background: linear-gradient(135deg, #818cf8, #6366f1); }
@@ -161,7 +161,7 @@
     display: flex; gap: 4px; padding: 6px; transform: translateX(-50%);
     background: var(--ui-glass); backdrop-filter: blur(12px);
     border: 1px solid var(--ui-border); border-radius: 16px; box-shadow: var(--ui-shadow-sm);
-    font-family: system-ui, sans-serif;
+    font-family: var(--tt-font);
 }
 .tt-dock-btn {
     display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 64px; padding: 8px 10px;
@@ -255,18 +255,23 @@
     --n-accent-light: color-mix(in srgb, var(--n-accent) 55%, transparent);
 }
 
-/* Nodes fade in (opacity only, because React Flow positions nodes with transform) */
-.react-flow__node { animation: tt-fade 180ms ease; }
-@media (prefers-reduced-motion: reduce) {
-    .react-flow__node { animation: none; }
+/* Nodes pop in and lift while dragged. This uses the separate `scale` property,
+   because React Flow positions nodes with `transform` and animating that would make them jump. */
+@media (prefers-reduced-motion: no-preference) {
+    .react-flow__node {
+        animation: tt-node-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
+        transition: scale 150ms ease, filter 150ms ease;
+    }
+    .react-flow__node.dragging { scale: 1.02; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.18)); }
 }
+@keyframes tt-node-in { from { opacity: 0; scale: 0.92; } to { opacity: 1; scale: 1; } }
 
 /* Welcome card on an empty canvas */
 .tt-empty {
     position: absolute; inset: 0; z-index: 5;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 24px; text-align: center; pointer-events: none;
-    font-family: system-ui, sans-serif; color: var(--ui-dim);
+    font-family: var(--tt-font); color: var(--ui-dim);
 }
 .tt-empty h2 { margin: 0 0 6px; font-size: 20px; font-weight: 600; color: var(--ui-text); }
 .tt-empty p { margin: 0; max-width: 340px; font-size: 14px; line-height: 1.5; }
@@ -301,3 +306,179 @@
 
 .tt-status { padding: 0 6px; font-size: 12px; color: var(--ui-dim); white-space: nowrap; }
 .tt-status.error { color: var(--ui-danger); }
+/* ---------- Fonts, canvas, and React Flow theming ---------- */
+:root {
+    --tt-font: var(--font-geist-sans), system-ui, sans-serif;
+    --ui-canvas: #f6f6f8;
+    --tt-grid: rgba(24, 24, 27, 0.2);
+}
+:root[data-theme="dark"] { --ui-canvas: #131317; --tt-grid: rgba(244, 244, 245, 0.13); }
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --ui-canvas: #131317; --tt-grid: rgba(244, 244, 245, 0.13); }
+}
+body { font-family: var(--tt-font); }
+
+.react-flow {
+    --xy-background-color: var(--ui-canvas);
+    --xy-controls-button-background-color: var(--ui-bg);
+    --xy-controls-button-background-color-hover: var(--ui-bg-hover);
+    --xy-controls-button-color: var(--ui-dim);
+    --xy-controls-button-color-hover: var(--ui-text);
+    --xy-controls-button-border-color: var(--ui-border);
+    --xy-controls-box-shadow: var(--ui-shadow-sm);
+    --xy-minimap-background-color: var(--ui-bg);
+    --xy-minimap-mask-background-color: color-mix(in srgb, var(--ui-canvas) 70%, transparent);
+    --xy-minimap-mask-stroke-color: var(--ui-accent);
+    --xy-minimap-mask-stroke-width: 1.5;
+    --xy-edge-stroke-selected: var(--ui-accent);
+    --xy-handle-background-color: var(--ui-accent);
+    --xy-handle-border-color: var(--ui-bg);
+    --xy-selection-background-color: var(--ui-accent-soft);
+    --xy-selection-border: 1px dashed var(--ui-accent);
+    --xy-attribution-background-color: transparent;
+}
+.react-flow__controls { border-radius: 12px; overflow: hidden; border: 1px solid var(--ui-border); }
+.react-flow__controls-button { border-bottom-color: var(--ui-border); }
+.react-flow__controls-button svg { fill: currentColor; }
+.react-flow__minimap {
+    border: 1px solid var(--ui-border); border-radius: 12px; overflow: hidden;
+    box-shadow: var(--ui-shadow-sm); cursor: pointer;
+}
+.react-flow__attribution { opacity: 0.5; }
+
+/* ---------- Keyboard hints ---------- */
+kbd {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px;
+    padding: 0 5px; box-sizing: border-box;
+    font: 500 11px/1 var(--tt-font); color: var(--ui-dim);
+    background: var(--ui-bg-subtle); border: 1px solid var(--ui-border); border-bottom-width: 2px; border-radius: 5px;
+}
+.tt-empty-hints { display: flex; gap: 18px; margin-top: 16px; font-size: 12px; }
+.tt-empty-hints span { display: inline-flex; align-items: center; gap: 4px; }
+
+/* ---------- Search button in the top bar ---------- */
+.tt-search {
+    display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 8px 0 12px;
+    font: inherit; font-size: 13px; color: var(--ui-dim);
+    background: var(--ui-bg-subtle); border: 1px solid var(--ui-border); border-radius: 10px; cursor: pointer;
+    transition: border-color 120ms, color 120ms, box-shadow 120ms;
+}
+.tt-search:hover { color: var(--ui-text); border-color: var(--ui-accent); box-shadow: 0 0 0 3px var(--ui-accent-soft); }
+.tt-search-text { min-width: 80px; text-align: left; }
+.tt-search-keys { display: inline-flex; gap: 3px; }
+@media (max-width: 640px) { .tt-search-text, .tt-search-keys { display: none; } }
+
+/* ---------- Dock press feedback ---------- */
+.tt-dock-btn:active { transform: translateY(0) scale(0.95); }
+
+/* ---------- Right-click menus ---------- */
+.tt-ctx {
+    position: fixed; z-index: 900; min-width: 232px; padding: 6px;
+    color: var(--ui-text); background: var(--ui-glass); backdrop-filter: blur(16px) saturate(1.4);
+    border: 1px solid var(--ui-border); border-radius: 12px; box-shadow: var(--ui-shadow);
+    font: 13px/1.2 var(--tt-font);
+    transform-origin: top left;
+}
+.tt-ctx-item {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px;
+    font: inherit; text-align: left; color: inherit;
+    background: none; border: 0; border-radius: 8px; cursor: pointer;
+}
+.tt-ctx-item svg { color: var(--ui-dim); flex-shrink: 0; }
+.tt-ctx-item:hover:not(:disabled), .tt-ctx-item:focus-visible { background: var(--ui-bg-hover); outline: none; }
+.tt-ctx-item:disabled { opacity: 0.4; cursor: default; }
+.tt-ctx-item.danger, .tt-ctx-item.danger svg { color: var(--ui-danger); }
+.tt-ctx-key { margin-left: auto; padding-left: 16px; font-size: 11px; color: var(--ui-dim); }
+.tt-ctx-sep { height: 1px; margin: 5px 4px; background: var(--ui-border); }
+.tt-ctx-label {
+    padding: 6px 10px 4px; font-size: 11px; font-weight: 600; color: var(--ui-dim);
+    text-transform: uppercase; letter-spacing: 0.04em;
+}
+.tt-swatches { display: flex; gap: 7px; padding: 4px 10px 6px; }
+.tt-swatch {
+    width: 18px; height: 18px; padding: 0; border-radius: 50%; cursor: pointer;
+    border: 2px solid var(--ui-bg); outline: 1px solid var(--ui-border);
+    transition: transform 120ms ease;
+}
+.tt-swatch:hover { transform: scale(1.18); }
+.tt-swatch.active { outline: 2px solid var(--ui-text); }
+.tt-swatch-auto {
+    color: var(--ui-dim);
+    background: linear-gradient(135deg, var(--ui-bg) 44%, currentColor 44% 56%, var(--ui-bg) 56%);
+}
+
+/* ---------- Locked nodes ---------- */
+.react-flow__node.tt-locked::before {
+    content: ""; position: absolute; top: -8px; right: -8px; z-index: 1;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--n-accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center / 11px no-repeat;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+/* ---------- Fly-to pulse ---------- */
+.react-flow__node.tt-flash::after {
+    content: ""; position: absolute; inset: -3px; border-radius: 15px; pointer-events: none;
+    animation: tt-flash 1.2s ease-out forwards;
+}
+@keyframes tt-flash {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--n-accent) 70%, transparent); }
+    100% { box-shadow: 0 0 0 24px transparent; }
+}
+
+/* ---------- Command palette ---------- */
+.tt-palette-overlay {
+    position: fixed; inset: 0; z-index: 1000;
+    display: flex; justify-content: center; align-items: flex-start; padding: 14vh 16px 16px;
+    background: color-mix(in srgb, var(--ui-overlay) 60%, transparent); backdrop-filter: blur(4px);
+    animation: tt-fade 120ms ease;
+}
+.tt-palette {
+    display: flex; flex-direction: column; width: min(600px, 100%); max-height: min(520px, 72vh); overflow: hidden;
+    color: var(--ui-text); background: var(--ui-bg);
+    border: 1px solid var(--ui-border); border-radius: 16px; box-shadow: var(--ui-shadow);
+    font-family: var(--tt-font);
+    animation: tt-palette-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+@keyframes tt-palette-in { from { opacity: 0; transform: translateY(-8px) scale(0.98); } to { opacity: 1; transform: none; } }
+.tt-palette-search {
+    display: flex; align-items: center; gap: 10px; padding: 14px 16px;
+    color: var(--ui-dim); border-bottom: 1px solid var(--ui-border);
+}
+.tt-palette-search input {
+    flex: 1; min-width: 0; padding: 0; font: inherit; font-size: 16px; color: var(--ui-text);
+    background: none; border: 0; outline: none;
+}
+.tt-palette-search input::placeholder { color: var(--ui-dim); }
+.tt-palette-list { flex: 1; overflow-y: auto; padding: 6px; scroll-padding: 28px 0 6px; }
+.tt-palette-group {
+    padding: 10px 10px 4px; font-size: 11px; font-weight: 600; color: var(--ui-dim);
+    text-transform: uppercase; letter-spacing: 0.04em;
+}
+.tt-palette-item {
+    display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px;
+    font: inherit; text-align: left; color: inherit;
+    background: none; border: 0; border-radius: 10px; cursor: pointer;
+}
+.tt-palette-item.active { background: var(--ui-accent-soft); }
+.tt-palette-icon {
+    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    width: 30px; height: 30px; color: var(--ui-dim);
+    background: var(--ui-bg-subtle); border: 1px solid var(--ui-border); border-radius: 8px;
+}
+.tt-palette-item.active .tt-palette-icon { color: var(--ui-accent); border-color: color-mix(in srgb, var(--ui-accent) 40%, transparent); }
+.tt-palette-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.tt-palette-label { font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-palette-sub { font-size: 12px; color: var(--ui-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-palette-check { color: var(--ui-accent); flex-shrink: 0; }
+.tt-palette-enter { color: var(--ui-dim); flex-shrink: 0; }
+.tt-palette-empty { padding: 28px; text-align: center; font-size: 13px; color: var(--ui-dim); }
+.tt-palette-foot {
+    display: flex; gap: 16px; padding: 10px 16px; font-size: 11px; color: var(--ui-dim);
+    border-top: 1px solid var(--ui-border); background: var(--ui-bg-subtle);
+}
+.tt-palette-foot span { display: inline-flex; align-items: center; gap: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+    .tt-ctx { animation: tt-ctx-in 140ms cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+}
+@keyframes tt-ctx-in { from { opacity: 0; scale: 0.96; } to { opacity: 1; scale: 1; } }

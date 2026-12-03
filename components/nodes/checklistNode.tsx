@@ -79,7 +79,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                     flexDirection: "column",
                     boxSizing: "border-box",
                     padding: 14,
-                    fontFamily: "system-ui, sans-serif",
+                    fontFamily: "var(--tt-font)",
                 }}
             >
                 {/* Header */}

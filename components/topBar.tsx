@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Check, ChevronDown, LogOut, Pencil, Plus, Settings, Trash2 } from "lucide-react";
+import { Check, ChevronDown, LogOut, Pencil, Plus, Search, Settings, Trash2 } from "lucide-react";
+import { isMac } from "./contextMenu";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
 
@@ -15,6 +16,7 @@ type TopBarProps = {
     onRename: () => void;
     onDelete: () => void;
     onOpenSettings: () => void;
+    onSearch: () => void;
     onSignIn: () => void;
     onSignOut: () => void;
     saveStatus: SaveStatus;
@@ -50,6 +52,7 @@ export default function TopBar({
                                    onRename,
                                    onDelete,
                                    onOpenSettings,
+                                   onSearch,
                                    onSignIn,
                                    onSignOut,
                                    saveStatus,
@@ -121,6 +124,15 @@ export default function TopBar({
             </div>
 
             <div style={{ flex: 1 }} />
+
+            <button className="tt-search" onClick={onSearch} title="Search and commands">
+                <Search size={15} />
+                <span className="tt-search-text">Search</span>
+                <span className="tt-search-keys">
+                    <kbd>{isMac ? "⌘" : "Ctrl"}</kbd>
+                    <kbd>K</kbd>
+                </span>
+            </button>
 
             {userEmail && saveStatus !== "idle" && (
                 <span className={`tt-status${saveStatus === "error" ? " error" : ""}`} role="status">

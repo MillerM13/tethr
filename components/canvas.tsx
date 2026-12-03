@@ -1,8 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-    Background,
-    BackgroundVariant,
     Controls,
     MiniMap,
     ReactFlow,
@@ -35,6 +33,11 @@ import NoteNode from "./nodes/note";
 import CalendarNode from "./nodes/calendarNode";
 import KanbanNode from "./nodes/kanbanNode";
 import TopBar, { type SaveStatus } from "./topBar";
+import GridBackground from "./gridBackground";
+import CommandPalette from "./commandPalette";
+import { NodeMenu, PaneMenu, isMac, minimapColor, useCanvasShortcuts, type AddOption } from "./contextMenu";
+import { FIT_ALL, useFlyTo } from "@/lib/useFlyTo";
+import { topZ } from "@/lib/layers";
 import SettingsModal from "./ui/settingsModal";
 import AuthModal from "./ui/authModal";
 import { AuthProvider, useAuth } from "./auth";
@@ -48,28 +51,51 @@ const nodeTypes = {
     kanban: KanbanNode,
 };
 
-const nodeOptions = [
+const nodeOptions: AddOption[] = [
     { type: "checklist", label: "Checklist", icon: ListChecks, width: 250, height: 250 },
     { type: "note", label: "Note", icon: FileText, width: 250, height: 250 },
     { type: "calendar", label: "Calendar", icon: CalendarDays, width: 360, height: 400 },
     { type: "kanban", label: "Kanban", icon: SquareKanban, width: 560, height: 380 },
 ];
 
+type CanvasInnerProps = {
+    canvasId: string;
+    store: CanvasStore;
+    onStatus: (status: SaveStatus) => void;
+    canvases: CanvasInfo[];
+    paletteOpen: boolean;
+    onOpenPalette: () => void;
+    onClosePalette: () => void;
+    onSwitchCanvas: (id: string) => void;
+    onNewCanvas: () => void;
+    onOpenSettings: () => void;
+};
+
+type MenuState = { kind: "node"; id: string; x: number; y: number } | { kind: "pane"; x: number; y: number };
+
 function CanvasInner({
                          canvasId,
                          store,
                          onStatus,
-                     }: {
-    canvasId: string;
-    store: CanvasStore;
-    onStatus: (status: SaveStatus) => void;
-}) {
+                         canvases,
+                         paletteOpen,
+                         onOpenPalette,
+                         onClosePalette,
+                         onSwitchCanvas,
+                         onNewCanvas,
+                         onOpenSettings,
+                     }: CanvasInnerProps) {
     const { settings } = useSettings();
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
-    const { screenToFlowPosition } = useReactFlow();
+    const { screenToFlowPosition, fitView } = useReactFlow();
+    const flyTo = useFlyTo();
+    const [menu, setMenu] = useState<MenuState | null>(null);
+    const closeMenu = useCallback(() => setMenu(null), []);
+    const menuNode = menu?.kind === "node" ? nodes.find((n) => n.id === menu.id) : undefined;
+    useCanvasShortcuts(setNodes);
 
     const lastJson = useRef("");
     const pending = useRef<CanvasData | null>(null);
@@ -148,14 +174,16 @@ function CanvasInner({
         [setEdges]
     );
 
-    function addNode({ type, width, height }: { type: string; width: number; height: number }) {
-        // Center of the visible canvas, converted to canvas coordinates
-        const center = screenToFlowPosition({
-            x: window.innerWidth / 2,
-            y: window.innerHeight / 2,
-        });
+    // `at` is a canvas position to center the node on; defaults to the middle of the screen
+    function addNode({ type, width, height }: AddOption, at?: { x: number; y: number }) {
+        const center =
+            at ??
+            screenToFlowPosition({
+                x: window.innerWidth / 2,
+                y: window.innerHeight / 2,
+            });
 
-        const offset = (nodes.length % 5) * 24;
+        const offset = at ? 0 : (nodes.length % 5) * 24;
 
         const newNode: Node = {
             id: crypto.randomUUID(),
@@ -165,7 +193,8 @@ function CanvasInner({
             data: {},
             style: { width, height },
         };
-        setNodes((current) => [...current, newNode]);
+        // New nodes always land on top of anything you've rearranged
+        setNodes((current) => [...current, { ...newNode, zIndex: topZ(current) + 1 }]);
     }
 
     if (loadError) {
@@ -203,6 +232,10 @@ function CanvasInner({
                         Add a checklist, note, calendar, or kanban board from the toolbar below. Drag, resize, and
                         arrange them however you like.
                     </p>
+                    <div className="tt-empty-hints">
+                        <span><kbd>Right-click</kbd> to add anywhere</span>
+                        <span><kbd>{isMac ? "⌘" : "Ctrl"}</kbd><kbd>K</kbd> to search</span>
+                    </div>
                 </div>
             )}
 
@@ -216,38 +249,71 @@ function CanvasInner({
                 defaultEdgeOptions={{ style: { stroke: "#6366f1", strokeWidth: 2 } }}
                 minZoom={0.1}
                 maxZoom={2}
+                fitViewOptions={{ maxZoom: 1, padding: "15%" }}
+                elevateNodesOnSelect={false}
+                onNodeContextMenu={(e, node) => {
+                    e.preventDefault();
+                    setMenu({ kind: "node", id: node.id, x: e.clientX, y: e.clientY });
+                }}
+                onPaneContextMenu={(e) => {
+                    e.preventDefault();
+                    setMenu({ kind: "pane", x: e.clientX, y: e.clientY });
+                }}
+                onPaneClick={closeMenu}
+                onMoveStart={closeMenu}
                 snapToGrid={settings.snapToGrid}
                 snapGrid={[16, 16]}
                 panOnScroll={settings.scrollBehavior === "pan"}
                 zoomOnScroll={settings.scrollBehavior === "zoom"}
                 fitView
             >
-                {settings.background !== "none" && (
-                    <Background
-                        variant={
-                            settings.background === "lines"
-                                ? BackgroundVariant.Lines
-                                : BackgroundVariant.Dots
-                        }
-                    />
-                )}
-                <Controls />
+                {settings.background !== "none" && <GridBackground variant={settings.background} />}
+                <Controls fitViewOptions={FIT_ALL} />
                 {settings.showMinimap && (
                     <MiniMap
                         pannable
                         zoomable
-                        nodeColor={(n) =>
-                            n.type === "calendar"
-                                ? "#a5b4fc"
-                                : n.type === "note"
-                                  ? "#fcd34d"
-                                  : n.type === "kanban"
-                                    ? "#86efac"
-                                    : "#6366f1"
-                        }
+                        nodeColor={minimapColor}
+                        nodeBorderRadius={6}
+                        onNodeClick={(_, node) => void flyTo(node.id)}
                     />
                 )}
             </ReactFlow>
+
+            {menu?.kind === "node" && menuNode && (
+                <NodeMenu
+                    node={menuNode}
+                    x={menu.x}
+                    y={menu.y}
+                    setNodes={setNodes}
+                    onFly={flyTo}
+                    onClose={closeMenu}
+                />
+            )}
+            {menu?.kind === "pane" && (
+                <PaneMenu
+                    x={menu.x}
+                    y={menu.y}
+                    options={nodeOptions}
+                    onAdd={(o) => addNode(o, screenToFlowPosition({ x: menu.x, y: menu.y }))}
+                    onFitAll={() => void fitView(FIT_ALL)}
+                    onSearch={onOpenPalette}
+                    onClose={closeMenu}
+                />
+            )}
+            {paletteOpen && (
+                <CommandPalette
+                    options={nodeOptions}
+                    canvases={canvases}
+                    activeId={canvasId}
+                    onAdd={(o) => addNode(o)}
+                    onFly={(id) => void flyTo(id)}
+                    onSwitchCanvas={onSwitchCanvas}
+                    onNewCanvas={onNewCanvas}
+                    onOpenSettings={onOpenSettings}
+                    onClose={onClosePalette}
+                />
+            )}
         </div>
     );
 }
@@ -263,6 +329,19 @@ function CanvasApp() {
     const [saveStatus, setSaveStatus] = useState<SaveStatus>("idle");
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [authOpen, setAuthOpen] = useState(false);
+    const [paletteOpen, setPaletteOpen] = useState(false);
+
+    // Ctrl+K / Cmd+K opens the command palette from anywhere, even while typing in a node
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if ((e.ctrlKey || e.metaKey) && e.code === "KeyK") {
+                e.preventDefault();
+                setPaletteOpen((open) => !open);
+            }
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, []);
 
     // Guests save to this browser; signed-in users save to their account
     const userId = user?.id ?? null;
@@ -403,6 +482,7 @@ function CanvasApp() {
                 onRename={renameCanvas}
                 onDelete={deleteCanvas}
                 onOpenSettings={() => setSettingsOpen(true)}
+                onSearch={() => setPaletteOpen(true)}
                 onSignIn={() => setAuthOpen(true)}
                 onSignOut={async () => {
                     await signOut();
@@ -428,7 +508,18 @@ function CanvasApp() {
             ) : ready ? (
                 // key makes React rebuild the canvas fresh when you switch canvases or accounts
                 <ReactFlowProvider key={`${userId ?? "guest"}-${activeId}`}>
-                    <CanvasInner canvasId={activeId} store={store} onStatus={setSaveStatus} />
+                    <CanvasInner
+                        canvasId={activeId}
+                        store={store}
+                        onStatus={setSaveStatus}
+                        canvases={canvases}
+                        paletteOpen={paletteOpen}
+                        onOpenPalette={() => setPaletteOpen(true)}
+                        onClosePalette={() => setPaletteOpen(false)}
+                        onSwitchCanvas={switchTo}
+                        onNewCanvas={newCanvas}
+                        onOpenSettings={() => setSettingsOpen(true)}
+                    />
                 </ReactFlowProvider>
             ) : (
                 <div className="tt-empty">

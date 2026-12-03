@@ -50,7 +50,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                     flexDirection: "column",
                     boxSizing: "border-box",
                     padding: 14,
-                    fontFamily: "system-ui, sans-serif",
+                    fontFamily: "var(--tt-font)",
                 }}
             >
                 {/* Header */}

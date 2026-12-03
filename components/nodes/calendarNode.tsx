@@ -13,6 +13,7 @@ import {
 } from "@/lib/dates";
 import {useOverFlowing} from "@/lib/useOverFlowing";
 import { useDeleteNode} from "@/components/ui/useDeleteNode";
+import { useFlyTo } from "@/lib/useFlyTo";
 
 type View = "year" | "month" | "week" | "day";
 type CalendarEvent = { id: string; title: string; type: string };
@@ -36,7 +37,8 @@ function shortDate(d: Date) {
 
 export default function CalendarNode({ id, selected }: NodeProps) {
     const nodes = useNodes();
-    const { setNodes, fitView, deleteElements } = useReactFlow();
+    const { setNodes } = useReactFlow();
+    const flyTo = useFlyTo();
     const [view, setView] = useState<View>("month");
     const [cursor, setCursor] = useState<Date>(() => new Date());
     const [bodyRef, bodyOverflowing] = useOverFlowing<HTMLDivElement>();
@@ -70,7 +72,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
 
     function goToNode(nodeId: string) {
         setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === nodeId })));
-        fitView({ nodes: [{ id: nodeId }], duration: 400, padding: 0.4, maxZoom: 1.2 });
+        void flyTo(nodeId);
     }
 
     function shift(dir: 1 | -1) {
@@ -460,7 +462,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                     flexDirection: "column",
                     boxSizing: "border-box",
                     padding: 12,
-                    fontFamily: "system-ui, sans-serif",
+                    fontFamily: "var(--tt-font)",
                 }}
             >
                 {/* Header: title (click to zoom out), prev / today / next, delete */}

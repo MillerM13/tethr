@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { NodeResizer, useNodes, useReactFlow, type Node, type NodeProps } from "@xyflow/react";
 import { useOverFlowing } from "@/lib/useOverFlowing";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
+import { useFlyTo } from "@/lib/useFlyTo";
 import { STATUSES, isStatus, itemStatus, type Status } from "./status";
 
 type Card = {
@@ -58,7 +59,8 @@ function collectCards(nodes: Node[]): Card[] {
 
 export default function KanbanNode({ id, selected }: NodeProps) {
     const nodes = useNodes();
-    const { setNodes, updateNodeData, fitView } = useReactFlow();
+    const { setNodes, updateNodeData } = useReactFlow();
+    const flyTo = useFlyTo();
     const removeNode = useDeleteNode(id, "kanban board");
     const [bodyRef, bodyOverflowing] = useOverFlowing<HTMLDivElement>();
     const [dragKey, setDragKey] = useState<string | null>(null);
@@ -85,7 +87,7 @@ export default function KanbanNode({ id, selected }: NodeProps) {
 
     function goToNode(nodeId: string) {
         setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === nodeId })));
-        fitView({ nodes: [{ id: nodeId }], duration: 400, padding: 0.4, maxZoom: 1.2 });
+        void flyTo(nodeId);
     }
 
     function onDrop(e: React.DragEvent, status: Status) {
@@ -227,7 +229,7 @@ export default function KanbanNode({ id, selected }: NodeProps) {
                     flexDirection: "column",
                     boxSizing: "border-box",
                     padding: 12,
-                    fontFamily: "system-ui, sans-serif",
+                    fontFamily: "var(--tt-font)",
                 }}
             >
                 {/* Header */}
