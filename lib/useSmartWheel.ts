@@ -30,6 +30,14 @@ export function useSmartWheel(target: RefObject<HTMLElement | null>, mode: Mode)
         const el = target.current;
         if (!el) return;
         function onWheel(e: WheelEvent) {
+            // Presenting: the camera stays on the slide. Scrolling inside a node still works.
+            if (document.documentElement.classList.contains("tt-presenting")) {
+                if (!(e.target as HTMLElement | null)?.closest(".nowheel")) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+                return;
+            }
             if (e.ctrlKey || e.metaKey) return; // pinch, or Ctrl + scroll: React Flow zooms
             if ((e.target as HTMLElement | null)?.closest(".nowheel")) return; // scrolling inside a node
             if (mode === "zoom") return;

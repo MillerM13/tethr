@@ -298,6 +298,25 @@ export function Presenter({
         }
     }, [step, fitView]);
 
+    // Going fullscreen (or plugging into a projector) changes the screen size after the
+    // first fly-in, so frame the current slide again whenever the window resizes
+    useEffect(() => {
+        if (!step) return;
+        let t: ReturnType<typeof setTimeout> | null = null;
+        const refit = () => {
+            if (t) clearTimeout(t);
+            t = setTimeout(() => {
+                if (step.kind === "overview") void fitView({ duration: 250, padding: "12%", maxZoom: 1 });
+                else void fitView({ nodes: [{ id: step.id }], duration: 250, padding: "14%", maxZoom: 1.6 });
+            }, 120);
+        };
+        window.addEventListener("resize", refit);
+        return () => {
+            window.removeEventListener("resize", refit);
+            if (t) clearTimeout(t);
+        };
+    }, [step, fitView]);
+
     const go = useCallback((delta: number) => setIndex((i) => Math.min(steps.length - 1, Math.max(0, i + delta))), [steps.length]);
 
     // Keys. Capture phase so React Flow (and the canvas shortcuts) never see them.

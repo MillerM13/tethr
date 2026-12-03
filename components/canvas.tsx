@@ -502,7 +502,11 @@ function CanvasInner({
                 snapToGrid={settings.snapToGrid}
                 snapGrid={[16, 16]}
                 panOnScroll={false}
-                zoomOnScroll={settings.wheel !== "pan"}
+                // While presenting, the camera only moves from slide to slide
+                panOnDrag={!presenting}
+                zoomOnPinch={!presenting}
+                zoomOnDoubleClick={!presenting}
+                zoomOnScroll={!presenting && settings.wheel !== "pan"}
                 fitView
             >
                 <ZoomWatcher />
