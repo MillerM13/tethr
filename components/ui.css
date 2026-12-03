@@ -346,8 +346,13 @@ body { font-family: var(--tt-font); }
     --xy-selection-border: 1px dashed var(--ui-accent);
     --xy-attribution-background-color: transparent;
 }
-.react-flow__controls { border-radius: 12px; overflow: hidden; border: 1px solid var(--ui-border); }
-.react-flow__controls-button { border-bottom-color: var(--ui-border); }
+/* One fixed width for the whole panel (fits "200%"), every button fills it, so the
+   zoom number changing never stretches the panel or leaves a see-through strip */
+.react-flow__controls {
+    width: 34px; border-radius: 12px; overflow: hidden; border: 1px solid var(--ui-border);
+    background: var(--xy-controls-button-background-color, var(--ui-bg));
+}
+.react-flow__controls-button { width: 100%; box-sizing: border-box; border-bottom-color: var(--ui-border); }
 .react-flow__controls-button svg { fill: currentColor; }
 .react-flow__minimap {
     border: 1px solid var(--ui-border); border-radius: 12px; overflow: hidden;
@@ -666,7 +671,10 @@ kbd {
 }
 
 /* Zoom level readout in the corner controls */
-.react-flow__controls-button.tt-zoom-pct { width: auto; min-width: 26px; font: 600 9px/1 var(--tt-font); }
+.react-flow__controls-button.tt-zoom-pct {
+    width: 100%; padding: 0; font: 600 9.5px/1 var(--tt-font);
+    font-variant-numeric: tabular-nums; letter-spacing: -0.02em; white-space: nowrap;
+}
 
 /* ---------- Full-size node touches that match the summary cards ---------- */
 .tt-kind-icon {
