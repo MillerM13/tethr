@@ -118,8 +118,10 @@ export function useCanvasShortcuts(setNodes: SetNodes, onFly: (id: string) => vo
     }, [setNodes, fitView, getNodes, zoomIn, zoomOut, zoomTo, onFly]);
 }
 
+export { Item as MenuItem };
+
 // Shared shell: stays on screen, closes on outside click / Escape / resize
-function MenuShell({ x, y, onClose, children }: { x: number; y: number; onClose: () => void; children: ReactNode }) {
+export function MenuShell({ x, y, onClose, children }: { x: number; y: number; onClose: () => void; children: ReactNode }) {
     const ref = useRef<HTMLDivElement>(null);
 
     useLayoutEffect(() => {

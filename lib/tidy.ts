@@ -240,7 +240,8 @@ export function tidyLayout(allNodes: Node[], edges: Edge[], ids?: Set<string>, a
 
     // Lay out each node as one block together with its stickies, so nothing lands under them
     const blocks = real.map((n) => {
-        const group = [n, ...(stickiesOf.get(n.id) ?? [])];
+        // (a note pinned to this node from far away still moves with it, but doesn't widen its block)
+        const group = [n, ...(stickiesOf.get(n.id) ?? []).filter((s) => closeness(s, n).gap <= 160)];
         if (group.length === 1) return n;
         const x1 = Math.min(...group.map((g) => g.position.x));
         const y1 = Math.min(...group.map((g) => g.position.y));
@@ -269,7 +270,7 @@ export function tidyLayout(allNodes: Node[], edges: Edge[], ids?: Set<string>, a
 }
 
 // How far apart two nodes' edges are (0 when they touch), and how much they overlap
-function closeness(a: Node, b: Node) {
+export function closeness(a: Node, b: Node) {
     const sa = size(a);
     const sb = size(b);
     const ax2 = a.position.x + sa.w, ay2 = a.position.y + sa.h;
@@ -281,14 +282,15 @@ function closeness(a: Node, b: Node) {
     return { gap: Math.hypot(dx, dy), overlap: overlapW * overlapH };
 }
 
-// The node a sticky note is "on". A quick note added for a node remembers it
-// (data.attachedTo) until you drag the note somewhere else yourself. Otherwise it's
-// the closest non-sticky node within reach, and if it overlaps several, the one it covers most.
+// Which node a quick note is about:
+// - pinned (data.pinned + data.attachedTo): always that node, wherever either one is
+// - added for a node (data.attachedTo only): that node until you drag the note elsewhere
+// - otherwise: the closest non-sticky node within reach; if it overlaps several, the one it covers most
 export function stuckTo(sticky: Node, nodes: Node[], reach = 160): Node | undefined {
-    const pinned = (sticky.data as { attachedTo?: unknown })?.attachedTo;
-    if (typeof pinned === "string") {
-        const host = nodes.find((n) => n.id === pinned);
-        if (host && closeness(sticky, host).gap <= reach) return host;
+    const d = sticky.data as { attachedTo?: unknown; pinned?: unknown };
+    if (typeof d?.attachedTo === "string") {
+        const host = nodes.find((n) => n.id === d.attachedTo);
+        if (host && (d.pinned === true || closeness(sticky, host).gap <= reach)) return host;
     }
     let best: Node | undefined;
     let bestGap = reach;

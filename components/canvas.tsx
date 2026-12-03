@@ -54,6 +54,7 @@ import { isValidLink, normalizeLinks, sidesFor } from "@/components/nodes/links"
 import { preConfirmed } from "@/lib/deleteConfirm";
 import { describeNode } from "@/lib/nodeText";
 import { useFromNodes } from "@/lib/useFromNodes";
+import { useFollowPinned } from "@/lib/useFollowPinned";
 
 // Every summary card shares one title size, set by the longest word on the canvas,
 // so cards side by side (like Monday ... Wednesday) always match. Very long words
@@ -144,6 +145,7 @@ function CanvasInner({
     const { confirm, toast } = useDialogs();
     const { undo, redo } = useHistory({ nodes, edges, setNodes, setEdges, ready: loaded });
     useDragAnywhere();
+    const follow = useFollowPinned(setNodes, getNodes);
     const [menu, setMenu] = useState<MenuState | null>(null);
     const startPresenting = useCallback(
         (options: PresentOptions) => {
@@ -556,11 +558,17 @@ function CanvasInner({
                 maxZoom={2}
                 fitViewOptions={INITIAL_FIT}
                 onBeforeDelete={onBeforeDelete}
-                onNodeDragStart={onNodeDragStarted}
-                // Dragging a quick note yourself lets it belong to whatever it's next to now
+                onNodeDragStart={(e, node, dragged) => {
+                    onNodeDragStarted(e, node);
+                    follow.onStart(dragged);
+                }}
+                onNodeDrag={(_, __, dragged) => follow.onDrag(dragged)}
+                // Dragging an unpinned quick note yourself lets it belong to whatever it's next to now
                 onNodeDragStop={(_, node) => {
                     onNodeDragStopped();
-                    if (node.type === "sticky" && (node.data as { attachedTo?: unknown }).attachedTo) {
+                    follow.onStop();
+                    const d = node.data as { attachedTo?: unknown; pinned?: unknown };
+                    if (node.type === "sticky" && d.attachedTo && d.pinned !== true) {
                         setNodes((ns) =>
                             ns.map((n) => {
                                 if (n.id !== node.id) return n;
