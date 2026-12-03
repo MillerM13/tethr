@@ -5,7 +5,7 @@ import { useOverFlowing } from "@/lib/useOverFlowing";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { STATUSES, isStatus, itemStatus, type Status } from "./status";
-import { NodeHandles, useLinkedIds } from "./links";
+import { BoardHandles, sidesFor, useLinkedIds } from "./links";
 
 type Card = {
     key: string; // unique across the board
@@ -75,12 +75,12 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
 
     // One click to link every checklist and note that isn't on this board yet
     function linkAll() {
+        const board = nodes.find((n) => n.id === id);
         const newEdges: Edge[] = linkable.map((n) => ({
             id: `e-${n.id}-${id}`,
             source: n.id,
-            sourceHandle: "r",
             target: id,
-            targetHandle: "l",
+            ...sidesFor(n, board),
         }));
         setEdges((es) => [...es, ...newEdges]);
     }
@@ -216,11 +216,13 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
 
     return (
         <>
-            <NodeHandles />
+            <BoardHandles />
             <NodeResizer
                 isVisible={selected}
                 minWidth={420}
                 minHeight={260}
+                maxWidth={1200}
+                maxHeight={860}
                 lineStyle={{ borderColor: "var(--n-accent)" }}
                 handleStyle={{ background: "var(--n-accent)", width: 8, height: 8, borderRadius: 2 }}
             />

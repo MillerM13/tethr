@@ -1,7 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-    ConnectionMode,
     ControlButton,
     Controls,
     MiniMap,
@@ -42,7 +41,8 @@ import { NodeMenu, PaneMenu, isMac, minimapColor, useCanvasShortcuts, type AddOp
 import { FIT_ALL, useFlyTo } from "@/lib/useFlyTo";
 import { isLocked, setLocked, topZ } from "@/lib/layers";
 import { useHistory } from "@/lib/useHistory";
-import { blurIfEditingNode, useDragAnywhere } from "@/lib/useDragAnywhere";
+import { onNodeDragStarted, useDragAnywhere } from "@/lib/useDragAnywhere";
+import { isValidLink, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
 import { describeNode } from "@/lib/nodeText";
 import SettingsModal from "./ui/settingsModal";
@@ -101,7 +101,7 @@ function CanvasInner({
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
-    const { screenToFlowPosition, fitView, zoomIn, zoomOut } = useReactFlow();
+    const { screenToFlowPosition, fitView, zoomIn, zoomOut, getNode } = useReactFlow();
     const { confirm } = useDialogs();
     const { undo, redo } = useHistory({ nodes, edges, setNodes, setEdges, ready: loaded });
     useDragAnywhere();
@@ -141,7 +141,7 @@ function CanvasInner({
             .then((data) => {
                 if (cancelled) return;
                 setNodes(data.nodes);
-                setEdges(data.edges);
+                setEdges(normalizeLinks(data.nodes, data.edges));
                 lastJson.current = JSON.stringify(cleanForSave(data));
                 setLoaded(true);
             })
@@ -201,9 +201,15 @@ function CanvasInner({
         };
     }, []);
 
+    // One link per pair, attached to the sides that face each other
     const onConnect = useCallback(
-        (connection: Connection) => setEdges((eds) => addEdge(connection, eds)),
-        [setEdges]
+        (connection: Connection) =>
+            setEdges((eds) => {
+                if (eds.some((e) => e.source === connection.source && e.target === connection.target)) return eds;
+                const sides = sidesFor(getNode(connection.source), getNode(connection.target));
+                return addEdge({ ...connection, ...sides }, eds);
+            }),
+        [setEdges, getNode]
     );
 
     // `at` is a canvas position to center the node on; defaults to the middle of the screen
@@ -282,9 +288,10 @@ function CanvasInner({
                 minZoom={0.1}
                 maxZoom={2}
                 fitViewOptions={INITIAL_FIT}
-                connectionMode={ConnectionMode.Loose}
                 onBeforeDelete={onBeforeDelete}
-                onNodeDragStart={blurIfEditingNode}
+                onNodeDragStart={onNodeDragStarted}
+                nodeDragThreshold={4}
+                isValidConnection={(c) => isValidLink(getNode(c.source), getNode(c.target))}
                 elevateNodesOnSelect={false}
                 onNodeContextMenu={(e, node) => {
                     e.preventDefault();

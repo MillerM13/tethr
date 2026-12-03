@@ -15,7 +15,6 @@ import {
 import { useOverFlowing } from "@/lib/useOverFlowing";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
-import { NodeHandles, useLinkedIds } from "./links";
 import { itemStatus } from "./status";
 
 type View = "agenda" | "year" | "month" | "week" | "day";
@@ -73,7 +72,6 @@ export default function CalendarNode({ id, selected }: NodeProps) {
     const nodes = useNodes();
     const { setNodes } = useReactFlow();
     const flyTo = useFlyTo();
-    const linkedIds = useLinkedIds(id);
     const [view, setView] = useState<View>("month");
     const [cursor, setCursor] = useState<Date>(() => new Date());
     const [now, setNow] = useState<Date>(() => new Date());
@@ -89,21 +87,19 @@ export default function CalendarNode({ id, selected }: NodeProps) {
 
     const todayISO = toISO(now);
 
-    // Every dated node on the canvas. If this calendar is linked to some nodes, only those.
+    // Every node on the canvas that has a due date
     const events = useMemo(() => {
-        const linked = new Set(linkedIds);
         const list: CalendarEvent[] = [];
         for (const n of nodes) {
             const due = n.data?.dueDate;
             if (!isISODate(due)) continue;
-            if (linked.size > 0 && !linked.has(n.id)) continue;
             const rawTitle = n.data?.title;
             const kind = n.type ? n.type[0].toUpperCase() + n.type.slice(1) : "Untitled";
             const title = typeof rawTitle === "string" && rawTitle.trim() ? rawTitle : kind;
             list.push({ id: n.id, title, type: n.type ?? "node", iso: due, done: isDone(n) });
         }
         return list.sort((a, b) => a.iso.localeCompare(b.iso));
-    }, [nodes, linkedIds]);
+    }, [nodes]);
 
     const eventsByDate = useMemo(() => {
         const map: Record<string, CalendarEvent[]> = {};
@@ -535,11 +531,12 @@ export default function CalendarNode({ id, selected }: NodeProps) {
 
     return (
         <>
-            <NodeHandles />
             <NodeResizer
                 isVisible={selected}
                 minWidth={300}
                 minHeight={340}
+                maxWidth={960}
+                maxHeight={860}
                 lineStyle={{ borderColor: "var(--n-accent)" }}
                 handleStyle={{ background: "var(--n-accent)", width: 8, height: 8, borderRadius: 2 }}
             />

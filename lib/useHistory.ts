@@ -24,6 +24,11 @@ function snapshot(nodes: Node[], edges: Edge[]) {
     });
 }
 
+// Which nodes and links exist (not what's inside them)
+function structure(nodes: Node[], edges: Edge[]) {
+    return nodes.map((n) => n.id).join(",") + "|" + edges.map((e) => e.id).join(",");
+}
+
 // Undo/redo for the whole canvas. A change is recorded once things settle,
 // so a drag or a burst of typing becomes one undo step.
 export function useHistory({
@@ -45,12 +50,7 @@ export function useHistory({
     const latest = useRef({ nodes, edges });
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-    const commit = useCallback(() => {
-        if (timer.current) {
-            clearTimeout(timer.current);
-            timer.current = null;
-        }
-        const { nodes: n, edges: e } = latest.current;
+    const record = useCallback((n: Node[], e: Edge[]) => {
         if (n.some((x) => x.dragging || x.resizing)) return; // wait until the drag ends
         const snap = snapshot(n, e);
         if (current.current === null) {
@@ -64,12 +64,28 @@ export function useHistory({
         current.current = snap;
     }, []);
 
+    const commit = useCallback(() => {
+        if (timer.current) {
+            clearTimeout(timer.current);
+            timer.current = null;
+        }
+        record(latest.current.nodes, latest.current.edges);
+    }, [record]);
+
     useEffect(() => {
+        const prev = latest.current;
         latest.current = { nodes, edges };
         if (!ready) return;
         if (timer.current) clearTimeout(timer.current);
+        if (current.current !== null && structure(prev.nodes, prev.edges) !== structure(nodes, edges)) {
+            // Adding, deleting, or linking is its own undo step: save any typing
+            // that was still settling, then save this change right away
+            record(prev.nodes, prev.edges);
+            record(nodes, edges);
+            return;
+        }
         timer.current = setTimeout(commit, current.current === null ? 0 : SETTLE_MS);
-    }, [nodes, edges, ready, commit]);
+    }, [nodes, edges, ready, commit, record]);
 
     const restore = useCallback(
         (snap: string) => {

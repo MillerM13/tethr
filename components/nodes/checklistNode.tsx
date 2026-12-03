@@ -4,7 +4,7 @@ import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 import {useOverFlowing} from "@/lib/useOverFlowing"; // CHANGED: added useReactFlow
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, itemStatus, type Status } from "./status";
-import { NodeHandles, useLinkedTypes } from "./links";
+import { ItemHandles, useIsOnBoard } from "./links";
 
 type Item = { id: string; text: string; done: boolean; status?: Status };
 
@@ -35,7 +35,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
     const removeNode = useDeleteNode(id, "checklist");
     const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
     // Status buttons only matter once this checklist is linked to a kanban board
-    const onBoard = useLinkedTypes(id).has("kanban");
+    const onBoard = useIsOnBoard(id);
 
     function onTitleKey(e: KeyboardEvent<HTMLTextAreaElement>) {
         if (e.key !== "Enter") return;
@@ -78,11 +78,13 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
 
     return (
         <>
-            <NodeHandles />
+            <ItemHandles />
             <NodeResizer
                 isVisible={selected}
                 minWidth={200}
                 minHeight={160}
+                maxWidth={560}
+                maxHeight={760}
                 lineStyle={{ borderColor: "var(--n-accent)" }}
                 handleStyle={{ background: "var(--n-accent)", width: 8, height: 8, borderRadius: 2 }}
             />

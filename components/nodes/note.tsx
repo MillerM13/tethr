@@ -6,7 +6,7 @@ import { findDatesInText, formatDate } from "@/lib/dates";
 import {useOverFlowing} from "@/lib/useOverFlowing";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, isStatus } from "./status";
-import { NodeHandles, useLinkedTypes } from "./links";
+import { ItemHandles, useIsOnBoard } from "./links";
 
 
 type NoteData = {
@@ -23,7 +23,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
     const text = d.text ?? "";
     const [bodyRef, bodyOverflowing] = useOverFlowing<HTMLTextAreaElement>();
     const removeNode = useDeleteNode(id, "note");
-    const onBoard = useLinkedTypes(id).has("kanban");
+    const onBoard = useIsOnBoard(id);
 
     const suggestions = useMemo(
         () => findDatesInText(`${title}\n${text}`).filter((f) => f.iso !== d.dueDate),
@@ -32,11 +32,13 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
 
     return (
         <>
-            <NodeHandles />
+            <ItemHandles />
             <NodeResizer
                 isVisible={selected}
                 minWidth={200}
                 minHeight={140}
+                maxWidth={640}
+                maxHeight={760}
                 lineStyle={{ borderColor: "var(--n-accent)" }}
                 handleStyle={{ background: "var(--n-accent)", width: 8, height: 8, borderRadius: 2 }}
             />
