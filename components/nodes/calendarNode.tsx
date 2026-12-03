@@ -63,6 +63,9 @@ function relativeLabel(iso: string, todayIso: string) {
     return `${WEEKDAYS[d.getDay()]}, ${shortDate(d)}`;
 }
 
+// "Tomorrow" reads better as "tomorrow" mid-sentence; day names like "Mon" keep their capital
+const lowerIfWord = (label: string) => (/^(Today|Tomorrow|Yesterday)$/.test(label) ? label.toLowerCase() : label);
+
 function isDone(n: Node) {
     if (n.type === "note") return n.data?.status === "done";
     if (n.type === "checklist" && Array.isArray(n.data?.items) && n.data.items.length > 0) {
@@ -541,7 +544,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                 kind="calendar"
                 title={next ? next.title : "Nothing coming up"}
                 detail={[
-                    next ? `Next up, ${relativeLabel(next.iso, todayISO).toLowerCase()}` : "You're all caught up",
+                    next ? `Next up, ${lowerIfWord(relativeLabel(next.iso, todayISO))}` : "You're all caught up",
                     overdue.length > 0 ? `${overdue.length} overdue` : "",
                 ]
                     .filter(Boolean)

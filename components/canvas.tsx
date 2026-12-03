@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
     ControlButton,
     Controls,
@@ -52,6 +52,17 @@ import { onNodeDragStarted, useDragAnywhere } from "@/lib/useDragAnywhere";
 import { isValidLink, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
 import { describeNode } from "@/lib/nodeText";
+
+// Every summary card shares one title size, set by the longest word on the canvas,
+// so cards side by side (like Monday ... Wednesday) always match. Very long words
+// (over 12 letters) are allowed to wrap rather than shrinking everything.
+function longestTitleWord(nodes: Node[]) {
+    let longest = 6;
+    for (const n of nodes) {
+        for (const word of describeNode(n).title.split(/\s+/)) longest = Math.max(longest, Math.min(word.length, 12));
+    }
+    return longest;
+}
 import SettingsModal from "./ui/settingsModal";
 import AuthModal from "./ui/authModal";
 import { AuthProvider, useAuth } from "./auth";
@@ -148,6 +159,7 @@ function CanvasInner({
         return () => window.removeEventListener("keydown", onKey);
     }, [presenting, startPresenting, getNodes]);
     const flowRef = useRef<HTMLDivElement>(null);
+    const titleLongest = useMemo(() => longestTitleWord(nodes), [nodes]);
     useSmartWheel(flowRef, settings.wheel);
     const allLocked = nodes.length > 0 && nodes.every(isLocked);
 
@@ -404,7 +416,7 @@ function CanvasInner({
     }
 
     return (
-        <div style={{ width: "100vw", height: "100vh" }}>
+        <div style={{ width: "100vw", height: "100vh", "--title-longest": titleLongest } as CSSProperties}>
             <div className="tt-dock">
                 {nodeOptions.map((o) => {
                     const Icon = o.icon;

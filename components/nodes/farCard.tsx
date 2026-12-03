@@ -1,5 +1,5 @@
 "use client";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { CalendarDays, FileText, ListChecks, SquareKanban, type LucideIcon } from "lucide-react";
 import { useFlyTo } from "@/lib/useFlyTo";
 
@@ -73,10 +73,6 @@ export default function FarCard({
 }) {
     const flyTo = useFlyTo();
     const { icon: Icon, label } = KINDS[kind];
-    // Cap the title size so its longest word fits on one line
-    // (bold letters average about 0.7em wide; the title gets about 80% of the card's width)
-    const longest = Math.max(4, ...title.split(/\s+/).map((w) => w.length));
-    const titleFit = { "--title-fit": `${(80 / (0.7 * longest)).toFixed(2)}cqw` } as CSSProperties;
     const dueBadge = dueInfo(due);
     const total = segments?.reduce((sum, s) => sum + s.value, 0) ?? 0;
 
@@ -104,9 +100,7 @@ export default function FarCard({
             </div>
 
             <div className="tt-far-main">
-                <div className="tt-far-title" style={titleFit}>
-                    {title}
-                </div>
+                <div className="tt-far-title">{title}</div>
                 {preview && <div className="tt-far-preview">{preview}</div>}
                 {detail && <div className="tt-far-detail">{detail}</div>}
             </div>
