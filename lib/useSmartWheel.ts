@@ -21,25 +21,76 @@ function looksLikeTrackpad(e: WheelEvent) {
     return e.deltaX !== 0 || !Number.isInteger(e.deltaY) || Math.abs(e.deltaY) < 50;
 }
 
+// The canvas's zoom limits (same as minZoom / maxZoom on <ReactFlow>)
+const MIN_ZOOM = 0.1;
+const MAX_ZOOM = 2;
+
+// Is there something between the pointer and this "nowheel" area that can actually scroll
+// in the direction of the wheel? (A note with short text has nothing to scroll.)
+function hasScrollbarFor(e: WheelEvent, boundary: Element) {
+    for (let el = e.target as HTMLElement | null; el; el = el.parentElement) {
+        const style = getComputedStyle(el);
+        const canY = el.scrollHeight > el.clientHeight + 1 && (/(auto|scroll)/.test(style.overflowY) || el.tagName === "TEXTAREA");
+        const canX = el.scrollWidth > el.clientWidth + 1 && /(auto|scroll)/.test(style.overflowX);
+        if ((canY && e.deltaY !== 0) || (canX && e.deltaX !== 0)) return true;
+        if (el === boundary) break;
+    }
+    return false;
+}
+
 // Two-finger scrolling on a trackpad pans the canvas (like Figma), pinching zooms,
 // and a mouse wheel zooms. "zoom" and "pan" force one behaviour for everything.
+// Over a node: pinching always zooms the canvas, and scrolling scrolls the node only
+// where there's actually a scrollbar; anywhere else it acts like the empty canvas.
 export function useSmartWheel(target: RefObject<HTMLElement | null>, mode: Mode) {
     const { getViewport, setViewport } = useReactFlow();
 
     useEffect(() => {
         const el = target.current;
         if (!el) return;
+
+        // Zoom around the pointer, the same amount React Flow would
+        function zoomAt(e: WheelEvent, pinch: boolean) {
+            const rect = el!.getBoundingClientRect();
+            const px = e.clientX - rect.left;
+            const py = e.clientY - rect.top;
+            const { x, y, zoom } = getViewport();
+            const step = -e.deltaY * (e.deltaMode === 1 ? 0.05 : e.deltaMode ? 1 : 0.002) * (pinch ? 10 : 1);
+            const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.pow(2, step)));
+            if (next === zoom) return;
+            void setViewport({ x: px - ((px - x) * next) / zoom, y: py - ((py - y) * next) / zoom, zoom: next });
+        }
+
         function onWheel(e: WheelEvent) {
+            const noWheel = (e.target as HTMLElement | null)?.closest(".nowheel");
+
             // Presenting: the camera stays on the slide. Scrolling inside a node still works.
             if (document.documentElement.classList.contains("tt-presenting")) {
-                if (!(e.target as HTMLElement | null)?.closest(".nowheel")) {
+                if (!noWheel || e.ctrlKey || e.metaKey || !hasScrollbarFor(e, noWheel)) {
                     e.preventDefault();
                     e.stopPropagation();
                 }
                 return;
             }
-            if (e.ctrlKey || e.metaKey) return; // pinch, or Ctrl + scroll: React Flow zooms
-            if ((e.target as HTMLElement | null)?.closest(".nowheel")) return; // scrolling inside a node
+
+            const pinch = e.ctrlKey || e.metaKey;
+            if (noWheel) {
+                // A list or text with a scrollbar: let it scroll
+                if (!pinch && hasScrollbarFor(e, noWheel)) return;
+                // Otherwise React Flow ignores wheels here, so do what the canvas would do
+                e.preventDefault();
+                e.stopPropagation();
+                if (pinch) return zoomAt(e, true);
+                const trackpad = mode === "pan" || (mode === "auto" && looksLikeTrackpad(e));
+                if (mode === "zoom" || (!trackpad && !e.shiftKey)) return zoomAt(e, false);
+                const dx = trackpad ? e.deltaX : e.deltaY || e.deltaX;
+                const dy = trackpad ? e.deltaY : 0;
+                const { x, y, zoom } = getViewport();
+                void setViewport({ x: x - dx, y: y - dy, zoom });
+                return;
+            }
+
+            if (pinch) return; // pinch, or Ctrl + scroll: React Flow zooms
             if (mode === "zoom") return;
 
             const mouse = mode === "auto" && !looksLikeTrackpad(e);
