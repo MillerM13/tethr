@@ -7,6 +7,7 @@ import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, itemStatus, type Status } from "./status";
 import { ItemHandles, useIsOnBoard } from "./links";
+import DueDateField from "./dueDate";
 import FarCard, { KindIcon } from "./farCard";
 
 type Item = { id: string; text: string; done: boolean; status?: Status };
@@ -220,21 +221,10 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                     </div>
                 )}
 
-                <input
-                    type="date"
-                    className="nodrag"
-                    value={d.dueDate ?? ""}
-                    onChange={(e) => updateNodeData(id, { dueDate: e.target.value })}
-                    style={{
-                        alignSelf: "flex-start",
-                        fontSize: 8,
-                        color: "var(--n-dim)",
-                        background: "var(--n-input)",
-                        border: "1px solid var(--n-border)",
-                        borderRadius: 6,
-                        padding: "2px 5px",
-                        marginBottom: 6,
-                    }}
+                <DueDateField
+                    value={d.dueDate}
+                    onChange={(dueDate) => updateNodeData(id, { dueDate })}
+                    marginBottom={6}
                 />
 
                 {/* Items */}

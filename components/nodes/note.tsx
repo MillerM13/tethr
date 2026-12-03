@@ -9,6 +9,7 @@ import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, isStatus } from "./status";
 import { ItemHandles, useIsOnBoard } from "./links";
+import DueDateField from "./dueDate";
 import FarCard, { KindIcon } from "./farCard";
 
 
@@ -120,21 +121,10 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                     </button>
                 </div>
 
-                <input
-                    type="date"
-                    className="nodrag"
-                    value={d.dueDate ?? ""}
-                    onChange={(e) => updateNodeData(id, { dueDate: e.target.value })}
-                    style={{
-                        alignSelf: "flex-start",
-                        fontSize: 8,
-                        color: "var(--n-dim)",
-                        background: "var(--n-input)",
-                        border: "1px solid var(--n-border)",
-                        borderRadius: 6,
-                        padding: "2px 5px",
-                        marginBottom: 8,
-                    }}
+                <DueDateField
+                    value={d.dueDate}
+                    onChange={(dueDate) => updateNodeData(id, { dueDate })}
+                    marginBottom={8}
                 />
 
                 {/* Only shown once the note is linked to a kanban board */}

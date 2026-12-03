@@ -840,3 +840,22 @@ kbd {
 .react-flow.tt-entering .react-flow__node:nth-child(14) { animation-delay: 715ms; }
 .react-flow.tt-entering .react-flow__node:nth-child(15) { animation-delay: 770ms; }
 .react-flow.tt-entering .react-flow__node:nth-child(16) { animation-delay: 825ms; }
+
+/* ---------- Optional due dates ---------- */
+.tt-add-date {
+    align-self: flex-start; display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 7px; font: inherit; font-size: 9px; font-weight: 500; color: var(--n-faint);
+    background: transparent; border: 1px dashed var(--n-border); border-radius: 6px; cursor: pointer;
+    transition: color 120ms, border-color 120ms, background 120ms;
+}
+.tt-add-date:hover { color: var(--n-accent-text); border-color: var(--n-accent); background: var(--n-accent-soft); }
+.tt-date-row { align-self: flex-start; display: inline-flex; align-items: center; gap: 3px; }
+.tt-date-input {
+    font-size: 8px; color: var(--n-dim); background: var(--n-input);
+    border: 1px solid var(--n-border); border-radius: 6px; padding: 2px 5px;
+}
+.tt-date-clear {
+    display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; padding: 0;
+    color: var(--n-faint); background: none; border: 0; border-radius: 5px; cursor: pointer;
+}
+.tt-date-clear:hover { color: var(--ui-danger); background: color-mix(in srgb, var(--ui-danger) 12%, transparent); }
