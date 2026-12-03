@@ -5,7 +5,7 @@ const KIND: Record<string, string> = {
     note: "Note",
     calendar: "Calendar",
     kanban: "Kanban board",
-    sticky: "Sticky note",
+    sticky: "Quick note",
 };
 
 const str = (v: unknown) => (typeof v === "string" ? v : "");

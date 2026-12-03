@@ -21,6 +21,7 @@ import {
     Search,
     Sparkles,
     SendToBack,
+    StickyNote,
     Trash2,
     type LucideIcon,
 } from "lucide-react";
@@ -190,6 +191,7 @@ export function NodeMenu({
     setNodes,
     onClose,
     onFly,
+    onAddNote,
 }: {
     node: Node;
     x: number;
@@ -197,8 +199,12 @@ export function NodeMenu({
     setNodes: SetNodes;
     onClose: () => void;
     onFly: (id: string) => void;
+    onAddNote: (host: Node) => void;
 }) {
-    const removeNode = useDeleteNode(node.id, node.type === "kanban" ? "kanban board" : (node.type ?? "node"));
+    const removeNode = useDeleteNode(
+        node.id,
+        node.type === "kanban" ? "kanban board" : node.type === "sticky" ? "quick note" : (node.type ?? "node")
+    );
     const locked = isLocked(node);
     const current = accentOf(node);
 
@@ -237,6 +243,9 @@ export function NodeMenu({
             />
             <Item icon={locked ? <LockOpen size={15} /> : <Lock size={15} />} label={locked ? "Unlock" : "Lock"} onClick={toggleLock} />
             <Item icon={<Focus size={15} />} label="Zoom to node" hint="Shift+2" onClick={run(() => onFly(node.id))} />
+            {node.type !== "sticky" && (
+                <Item icon={<StickyNote size={15} />} label="Add quick note" hint="S" onClick={run(() => onAddNote(node))} />
+            )}
             <div className="tt-ctx-sep" />
             <div className="tt-ctx-label">Color</div>
             <div className="tt-swatches">

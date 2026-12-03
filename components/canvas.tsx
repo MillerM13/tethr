@@ -34,7 +34,7 @@ import ChecklistNode from "./nodes/checklistNode";
 import NoteNode from "./nodes/note";
 import CalendarNode from "./nodes/calendarNode";
 import KanbanNode from "./nodes/kanbanNode";
-import StickyNode from "./nodes/stickyNode";
+import StickyNode, { editWhenAdded } from "./nodes/stickyNode";
 import TopBar, { type SaveStatus } from "./topBar";
 import GridBackground from "./gridBackground";
 import CommandPalette from "./commandPalette";
@@ -91,7 +91,7 @@ const nodeOptions: AddOption[] = [
     { type: "note", label: "Note", icon: FileText, width: 250, height: 250 },
     { type: "calendar", label: "Calendar", icon: CalendarDays, width: 360, height: 400 },
     { type: "kanban", label: "Kanban", icon: SquareKanban, width: 560, height: 380 },
-    { type: "sticky", label: "Sticky", icon: StickyNote, width: 200, height: 200 },
+    { type: "sticky", label: "Quick note", icon: StickyNote, width: 200, height: 120 },
 ];
 
 type CanvasInnerProps = {
@@ -140,7 +140,7 @@ function CanvasInner({
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
-    const { screenToFlowPosition, fitView, zoomIn, zoomOut, getNode, getNodes, getEdges } = useReactFlow();
+    const { screenToFlowPosition, flowToScreenPosition, setCenter, getZoom, fitView, zoomIn, zoomOut, getNode, getNodes, getEdges } = useReactFlow();
     const { confirm, toast } = useDialogs();
     const { undo, redo } = useHistory({ nodes, edges, setNodes, setEdges, ready: loaded });
     useDragAnywhere();
@@ -301,14 +301,10 @@ function CanvasInner({
             data,
             style: { width, height },
         };
+        // A new quick note opens ready to type, however it was added
+        if (type === "sticky") editWhenAdded(newNode.id);
         // New nodes always land on top of anything you've rearranged
         setNodes((current) => [...current, { ...newNode, zIndex: topZ(current) + 1 }]);
-        // A new sticky is ready to type into, however it was added
-        if (type === "sticky") {
-            setTimeout(() => {
-                document.querySelector<HTMLTextAreaElement>(`.react-flow__node[data-id="${CSS.escape(newNode.id)}"] .tt-sticky-text`)?.focus();
-            }, 80);
-        }
         return newNode.id;
     }
 
@@ -327,11 +323,72 @@ function CanvasInner({
         };
     }, [loaded]);
 
+    // A quick note about a node: right beside it (stacked under any it already has),
+    // and the camera nudges over if that's off screen
+    function addStickyFor(host: Node) {
+        const option = nodeOptions.find((o) => o.type === "sticky")!;
+        const all = getNodes();
+        const sizeOf = (n: Node) => ({
+            w: n.measured?.width ?? (Number(n.style?.width) || 250),
+            h: n.measured?.height ?? (Number(n.style?.height) || 250),
+        });
+        const hw = sizeOf(host).w;
+        // Is this spot (top-left x, y) free of other nodes?
+        const free = (x: number, y: number) =>
+            !all.some((n) => {
+                if (n.id === host.id) return false;
+                const { w, h } = sizeOf(n);
+                return x < n.position.x + w && n.position.x < x + option.width && y < n.position.y + h && n.position.y < y + option.height;
+            });
+        // Right of the node, stacking down past any notes already there; else the left side
+        const sides = [host.position.x + hw + 16, host.position.x - option.width - 16];
+        let spot = { x: sides[0], y: host.position.y };
+        search: for (let k = 0; k < 6; k++) {
+            for (const x of sides) {
+                const y = host.position.y + k * (option.height + 12);
+                if (free(x, y)) {
+                    spot = { x, y };
+                    break search;
+                }
+            }
+        }
+        const at = { x: spot.x + option.width / 2, y: spot.y + option.height / 2 };
+        addNode(option, at, { attachedTo: host.id });
+        const corner = flowToScreenPosition({ x: at.x + option.width / 2 + 24, y: at.y + option.height / 2 + 24 });
+        const start = flowToScreenPosition({ x: at.x - option.width / 2 - 24, y: at.y - option.height / 2 - 24 });
+        if (corner.x > window.innerWidth || corner.y > window.innerHeight - 90 || start.x < 0 || start.y < 70) {
+            void setCenter(at.x, at.y, { zoom: getZoom(), duration: 400 });
+        }
+    }
+
+    // The node you're "on": the one you're typing in, else the selected one, else the one under the mouse
+    function currentNode(): Node | undefined {
+        const all = getNodes();
+        const typingIn = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>(".react-flow__node")?.dataset.id;
+        const selected = all.filter((n) => n.selected);
+        let underMouse: string | undefined;
+        if (pointer.current) {
+            underMouse = document
+                .elementFromPoint(pointer.current.x, pointer.current.y)
+                ?.closest<HTMLElement>(".react-flow__node")?.dataset.id;
+        }
+        const id = typingIn ?? (selected.length === 1 ? selected[0].id : undefined) ?? underMouse;
+        const node = id ? all.find((n) => n.id === id) : undefined;
+        return node && node.type !== "sticky" ? node : undefined;
+    }
+
     function quickAdd(type: "note" | "checklist" | "sticky", data: Record<string, unknown> = {}, focus = true) {
+        if (type === "sticky") {
+            const host = currentNode();
+            if (host) {
+                addStickyFor(host);
+                return "";
+            }
+        }
         const option = nodeOptions.find((o) => o.type === type)!;
         const at = pointer.current ? screenToFlowPosition(pointer.current) : undefined;
         const id = addNode(option, at, data);
-        if (focus) {
+        if (focus && type !== "sticky") {
             // Put the cursor in the new node's title, selected, so you can just start typing
             setTimeout(() => {
                 const field = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
@@ -353,6 +410,14 @@ function CanvasInner({
             !!(t as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']") ||
             document.documentElement.classList.contains("tt-presenting");
         const onKey = (e: KeyboardEvent) => {
+            // Ctrl+Shift+S (Cmd+Shift+S): a quick note about the node you're in, even mid-typing
+            if ((e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.code === "KeyS") {
+                if (document.documentElement.classList.contains("tt-presenting")) return;
+                if ((e.target as HTMLElement | null)?.closest("[role='dialog']")) return;
+                e.preventDefault();
+                quickAddRef.current("sticky");
+                return;
+            }
             if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || busy(e.target)) return;
             const k = e.key.toLowerCase();
             const type = k === "n" ? "note" : k === "c" ? "checklist" : k === "s" ? "sticky" : null;
@@ -492,6 +557,19 @@ function CanvasInner({
                 fitViewOptions={INITIAL_FIT}
                 onBeforeDelete={onBeforeDelete}
                 onNodeDragStart={onNodeDragStarted}
+                // Dragging a quick note yourself lets it belong to whatever it's next to now
+                onNodeDragStop={(_, node) => {
+                    if (node.type === "sticky" && (node.data as { attachedTo?: unknown }).attachedTo) {
+                        setNodes((ns) =>
+                            ns.map((n) => {
+                                if (n.id !== node.id) return n;
+                                const data = { ...n.data };
+                                delete data.attachedTo;
+                                return { ...n, data };
+                            })
+                        );
+                    }
+                }}
                 nodeDragThreshold={4}
                 isValidConnection={(c) => isValidLink(getNode(c.source), getNode(c.target))}
                 elevateNodesOnSelect={false}
@@ -561,6 +639,7 @@ function CanvasInner({
                     y={menu.y}
                     setNodes={setNodes}
                     onFly={flyTo}
+                    onAddNote={(host) => addStickyFor(host)}
                     onClose={closeMenu}
                 />
             )}

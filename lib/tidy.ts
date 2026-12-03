@@ -281,9 +281,15 @@ function closeness(a: Node, b: Node) {
     return { gap: Math.hypot(dx, dy), overlap: overlapW * overlapH };
 }
 
-// The node a sticky note is "on": the closest non-sticky node within reach.
-// If it overlaps several, the one it covers the most.
+// The node a sticky note is "on". A quick note added for a node remembers it
+// (data.attachedTo) until you drag the note somewhere else yourself. Otherwise it's
+// the closest non-sticky node within reach, and if it overlaps several, the one it covers most.
 export function stuckTo(sticky: Node, nodes: Node[], reach = 160): Node | undefined {
+    const pinned = (sticky.data as { attachedTo?: unknown })?.attachedTo;
+    if (typeof pinned === "string") {
+        const host = nodes.find((n) => n.id === pinned);
+        if (host && closeness(sticky, host).gap <= reach) return host;
+    }
     let best: Node | undefined;
     let bestGap = reach;
     let bestOverlap = -1;

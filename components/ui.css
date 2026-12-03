@@ -883,70 +883,64 @@ kbd {
 /* No deleting or resizing in the middle of a talk */
 .tt-presenting .tt-node-trash, .tt-presenting .react-flow__resize-control { display: none !important; }
 
-/* ---------- Sticky notes ----------
-   Colored paper made from the node's accent (yellow by default; the right-click colors work too). */
-.react-flow__node-sticky {
-    --sticky-paper: light-dark(color-mix(in srgb, var(--n-accent) 30%, #fffef6), color-mix(in srgb, var(--n-accent) 34%, #201e1b));
-    --sticky-ink: light-dark(color-mix(in srgb, var(--n-accent) 22%, #292524), #f5f5f4);
-}
+/* ---------- Quick notes (stickies) ----------
+   Same shell as the other nodes (wash, top stripe, border, shadow), tinted a little
+   more so they read as notes-on-top. Yellow by default; the right-click colors work too. */
 .tt-sticky {
     position: relative; width: 100%; height: 100%; box-sizing: border-box;
-    display: flex; container-type: size;
+    display: flex; flex-direction: column; container-type: size;
+    padding: 10px 12px 10px;
+    color: var(--n-text); font-family: var(--tt-font);
     background:
-        linear-gradient(180deg, color-mix(in srgb, var(--n-accent) 16%, transparent) 0 14px, transparent 14px),
-        var(--sticky-paper);
-    border-radius: 3px 3px 14px 3px;
-    box-shadow:
-        0 1px 1px rgba(0, 0, 0, 0.06),
-        0 10px 20px -10px rgba(0, 0, 0, 0.35),
-        inset 0 -1px 0 color-mix(in srgb, var(--n-accent) 25%, transparent);
-    rotate: var(--tilt, 0deg);
-    transition: rotate 220ms cubic-bezier(0.2, 0.9, 0.3, 1), box-shadow 160ms ease;
+        radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--n-accent) var(--sticky-wash, 22%), transparent), transparent 70%),
+        color-mix(in srgb, var(--n-accent) var(--sticky-tint, 9%), var(--n-bg));
+    border: 1px solid color-mix(in srgb, var(--n-accent) 32%, var(--n-border));
+    border-radius: 12px;
+    box-shadow: inset 0 3px 0 var(--n-accent), 0 6px 18px -6px rgba(0, 0, 0, 0.22), 0 1px 3px rgba(0, 0, 0, 0.08);
+    cursor: grab;
 }
-/* A little curl in the bottom-right corner */
-.tt-sticky::after {
-    content: ""; position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; pointer-events: none;
-    border-radius: 0 0 14px 0;
-    background: linear-gradient(315deg, transparent 45%, color-mix(in srgb, var(--n-accent) 30%, rgba(0, 0, 0, 0.12)) 50%, transparent 72%);
+.react-flow__node-sticky.dragging .tt-sticky { cursor: grabbing; }
+/* Dark backgrounds turn a strong tint muddy, so go lighter there */
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .tt-sticky { --sticky-wash: 13%; --sticky-tint: 4%; } }
+:root[data-theme="dark"] .tt-sticky { --sticky-wash: 13%; --sticky-tint: 4%; }
+.tt-sticky.editing { cursor: auto; box-shadow: inset 0 3px 0 var(--n-accent), 0 0 0 2px var(--n-accent-soft-2), 0 8px 22px -6px rgba(0, 0, 0, 0.25); }
+.tt-sticky-head { display: flex; align-items: center; gap: 6px; min-height: 22px; margin-bottom: 2px; }
+.tt-sticky-label, .tt-sticky-host {
+    display: inline-flex; align-items: center; gap: 4px; min-width: 0;
+    font-size: 10.5px; font-weight: 650; letter-spacing: 0.02em; color: var(--n-accent-text);
 }
-.react-flow__node-sticky:hover .tt-sticky,
-.react-flow__node-sticky.selected .tt-sticky,
-.tt-sticky:focus-within { rotate: 0deg; }
-.react-flow__node-sticky.selected .tt-sticky { box-shadow: 0 0 0 2px var(--n-accent), 0 12px 24px -10px rgba(0, 0, 0, 0.4); }
-.tt-sticky-text {
-    flex: 1; min-width: 0; resize: none; border: 0; outline: none; background: transparent;
-    padding: 22px 16px 16px; color: var(--sticky-ink);
-    font-family: var(--tt-font); font-weight: 550; line-height: 1.3; letter-spacing: -0.005em;
-    font-size: clamp(13px, 7cqw, 20px);
+.tt-sticky-label { text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.85; }
+.tt-sticky-host {
+    padding: 2px 7px 2px 6px; border: 0; border-radius: 999px; cursor: pointer; font-family: inherit;
+    background: var(--n-accent-soft); transition: background 120ms ease;
 }
-.tt-sticky-text[data-size="l"] { font-size: clamp(15px, 10cqw, 28px); font-weight: 650; line-height: 1.2; }
-.tt-sticky-text[data-size="s"] { font-size: clamp(12px, 5.6cqw, 16px); }
-.tt-sticky-text::placeholder { color: color-mix(in srgb, var(--sticky-ink) 45%, transparent); }
+.tt-sticky-host:hover { background: var(--n-accent-soft-2); }
+.tt-sticky-host span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60cqw; }
+.tt-sticky-label svg, .tt-sticky-host svg { flex: none; }
 .tt-sticky-trash {
-    position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; border: 0;
-    color: color-mix(in srgb, var(--sticky-ink) 55%, transparent); background: none; cursor: pointer;
-    opacity: 0; transition: opacity 120ms ease, color 120ms ease, background 120ms ease;
+    margin-left: auto; width: 22px; height: 22px; padding: 0; border: 0; background: none; cursor: pointer;
+    color: var(--n-faint, color-mix(in srgb, var(--n-text) 45%, transparent));
+    opacity: 0; transition: opacity 120ms ease;
 }
 .react-flow__node-sticky:hover .tt-sticky-trash, .tt-sticky-trash:focus-visible { opacity: 1; }
+.tt-sticky-text {
+    flex: 1; min-height: 0; width: 100%; resize: none; border: 0; outline: none; padding: 0; background: transparent;
+    color: var(--n-text); font-family: inherit; font-size: 13.5px; font-weight: 500; line-height: 1.4;
+    pointer-events: none; /* not typing: the whole note is a drag handle */
+}
+.tt-sticky.editing .tt-sticky-text { pointer-events: auto; cursor: text; }
+.tt-sticky-text[data-size="l"] { font-size: clamp(14px, 8cqw, 19px); font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; }
+.tt-sticky-text[data-size="s"] { font-size: 12.5px; }
+.tt-sticky-text::placeholder { color: color-mix(in srgb, var(--n-text) 40%, transparent); font-weight: 500; font-size: 13px; }
 
-/* Zoomed out: the same paper, text sized for the screen */
-.tt-far-card.tt-far-sticky {
-    display: flex; align-items: center;
-    background: var(--sticky-paper);
-    border: 0; border-radius: 3px 3px 14px 3px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08), 0 12px 26px -12px rgba(0, 0, 0, 0.4);
-}
-.react-flow.tt-far .react-flow__node-sticky:hover .tt-far-card,
-.react-flow.tt-far .react-flow__node-sticky.selected .tt-far-card {
-    box-shadow: 0 0 0 calc(3 * var(--u)) var(--n-accent), 0 12px 26px -12px rgba(0, 0, 0, 0.4);
-}
+/* Zoomed out: a normal summary card with the note's text */
+.tt-far-card.tt-far-sticky { display: flex; align-items: center; }
 .tt-far-sticky-text {
-    width: 100%; padding: min(calc(16 * var(--u)), 9cqw); box-sizing: border-box;
-    color: var(--sticky-ink); font-family: var(--tt-font); font-weight: 650; line-height: 1.15;
-    font-size: min(calc(20 * var(--u)), 11cqw, 14cqh);
+    position: relative; width: 100%; padding: min(calc(14 * var(--u)), 9cqw); box-sizing: border-box;
+    color: var(--n-text); font-family: var(--tt-font); font-weight: 650; line-height: 1.15;
+    font-size: min(calc(18 * var(--u)), 11cqw, 15cqh);
     overflow-wrap: break-word; white-space: pre-line;
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
 }
-.tt-far-sticky-text[data-size="l"] { font-size: min(calc(26 * var(--u)), 14cqw, 18cqh); -webkit-line-clamp: 4; }
-.tt-far-sticky-text[data-size="s"] { font-size: min(calc(16 * var(--u)), 8.5cqw, 11cqh); -webkit-line-clamp: 6; }
-@media (prefers-reduced-motion: reduce) { .tt-sticky { transition: none; } }
+.tt-far-sticky-text[data-size="l"] { font-size: min(calc(24 * var(--u)), 14cqw, 20cqh); -webkit-line-clamp: 3; }
+.tt-far-sticky-text[data-size="s"] { font-size: min(calc(15 * var(--u)), 8.5cqw, 12cqh); -webkit-line-clamp: 5; }

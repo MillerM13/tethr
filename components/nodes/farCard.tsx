@@ -10,7 +10,7 @@ const KINDS: Record<Kind, { icon: LucideIcon; label: string }> = {
     note: { icon: FileText, label: "Note" },
     calendar: { icon: CalendarDays, label: "Calendar" },
     kanban: { icon: SquareKanban, label: "Board" },
-    sticky: { icon: StickyNote, label: "Sticky" },
+    sticky: { icon: StickyNote, label: "Quick note" },
 };
 
 const DAY = 86_400_000;
