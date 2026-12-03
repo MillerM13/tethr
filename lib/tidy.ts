@@ -3,6 +3,7 @@ import type { Edge, Node, XYPosition } from "@xyflow/react";
 import { isLocked, readingOrder } from "./layers";
 
 const GAP = 56;
+type Positions = Map<string, XYPosition>;
 
 function size(n: Node) {
     return {
@@ -10,88 +11,229 @@ function size(n: Node) {
         h: n.measured?.height ?? n.height ?? (Number(n.style?.height) || 250),
     };
 }
+const dueOf = (n: Node) => {
+    const d = (n.data as { dueDate?: unknown })?.dueDate;
+    return typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+};
+const isHub = (n: Node) => n.type === "kanban" || n.type === "calendar";
 
-type Unit = { ids: string[]; offsets: Map<string, XYPosition>; w: number; h: number; first: Node };
+// ---------------------------------------------------------------------------
+// Building blocks
+// ---------------------------------------------------------------------------
 
-// Work out a neat layout. Each board keeps the checklists and notes linked to it
-// stacked right beside it; everything else is packed into rows in reading order.
-// Locked nodes never move. Pass ids to tidy only some nodes (like a selection).
-export function tidyLayout(nodes: Node[], edges: Edge[], ids?: Set<string>): Map<string, XYPosition> {
-    const movable = readingOrder(nodes.filter((n) => (!ids || ids.has(n.id)) && !isLocked(n)));
-    const byId = new Map(movable.map((n) => [n.id, n]));
-    const used = new Set<string>();
-    const units: Unit[] = [];
+// A group of nodes laid out relative to its own top-left corner
+type Unit = { ids: string[]; offsets: Positions; w: number; h: number; first: Node };
 
-    for (const board of movable.filter((n) => n.type === "kanban")) {
-        const linked = edges
-            .filter((e) => e.target === board.id && byId.has(e.source) && !used.has(e.source))
-            .map((e) => byId.get(e.source)!);
-        const items = readingOrder(linked);
-        const offsets = new Map<string, XYPosition>();
-        // Stack the lists in columns to the board's left, starting a new column
-        // once a column gets much taller than the board
-        const maxColH = Math.max(size(board).h * 1.4, 560);
-        let colX = 0;
-        let y = 0;
-        let colW = 0;
-        let tallest = 0;
-        for (const it of items) {
-            const s = size(it);
-            if (y > 0 && y + s.h > maxColH) {
-                colX += colW + GAP / 2;
-                y = 0;
-                colW = 0;
-            }
-            offsets.set(it.id, { x: colX, y });
-            y += s.h + GAP / 2;
-            colW = Math.max(colW, s.w);
-            tallest = Math.max(tallest, y - GAP / 2);
-            used.add(it.id);
+const single = (n: Node): Unit => ({ ids: [n.id], offsets: new Map([[n.id, { x: 0, y: 0 }]]), ...size(n), first: n });
+
+// A board with its linked lists stacked in columns on its left
+function boardUnit(board: Node, items: Node[]): Unit {
+    const offsets: Positions = new Map();
+    const maxColH = Math.max(size(board).h * 1.4, 560);
+    let colX = 0;
+    let y = 0;
+    let colW = 0;
+    let tallest = 0;
+    for (const it of items) {
+        const s = size(it);
+        if (y > 0 && y + s.h > maxColH) {
+            colX += colW + GAP / 2;
+            y = 0;
+            colW = 0;
         }
-        const bx = items.length ? colX + colW + GAP : 0;
-        offsets.set(board.id, { x: bx, y: 0 });
-        used.add(board.id);
-        units.push({
-            ids: [...items.map((i) => i.id), board.id],
-            offsets,
-            w: bx + size(board).w,
-            h: Math.max(tallest, size(board).h),
-            first: items[0] ?? board,
-        });
+        offsets.set(it.id, { x: colX, y });
+        y += s.h + GAP / 2;
+        colW = Math.max(colW, s.w);
+        tallest = Math.max(tallest, y - GAP / 2);
     }
-    for (const n of movable) {
-        if (used.has(n.id)) continue;
-        const { w, h } = size(n);
-        units.push({ ids: [n.id], offsets: new Map([[n.id, { x: 0, y: 0 }]]), w, h, first: n });
-    }
-    if (units.length === 0) return new Map();
+    const bx = items.length ? colX + colW + GAP : 0;
+    offsets.set(board.id, { x: bx, y: 0 });
+    return { ids: [...items.map((i) => i.id), board.id], offsets, w: bx + size(board).w, h: Math.max(tallest, size(board).h), first: items[0] ?? board };
+}
 
-    // Keep the original reading order of the groups, and start where the nodes already are
-    const order = new Map(readingOrder(units.map((u) => u.first)).map((n, i) => [n.id, i]));
-    units.sort((a, b) => order.get(a.first.id)! - order.get(b.first.id)!);
-    const originX = Math.min(...movable.map((n) => n.position.x));
-    const originY = Math.min(...movable.map((n) => n.position.y));
+// Pack units into rows like words on a page
+function packRows(units: Unit[], origin: XYPosition, rowWidth?: number): Positions {
+    const out: Positions = new Map();
+    if (units.length === 0) return out;
     const area = units.reduce((sum, u) => sum + (u.w + GAP) * (u.h + GAP), 0);
-    const rowWidth = Math.max(Math.max(...units.map((u) => u.w)), Math.sqrt(area) * 1.6, 1100);
-
-    const result = new Map<string, XYPosition>();
+    const width = rowWidth ?? Math.max(Math.max(...units.map((u) => u.w)), Math.sqrt(area) * 1.6, 1100);
     let x = 0;
     let y = 0;
     let rowH = 0;
     for (const u of units) {
-        if (x > 0 && x + u.w > rowWidth) {
+        if (x > 0 && x + u.w > width) {
             x = 0;
             y += rowH + GAP;
             rowH = 0;
         }
         for (const id of u.ids) {
             const o = u.offsets.get(id)!;
-            result.set(id, { x: Math.round(originX + x + o.x), y: Math.round(originY + y + o.y) });
+            out.set(id, { x: Math.round(origin.x + x + o.x), y: Math.round(origin.y + y + o.y) });
         }
         x += u.w + GAP;
         rowH = Math.max(rowH, u.h);
     }
-    return result;
+    return out;
+}
+
+// ---------------------------------------------------------------------------
+// The layouts
+// ---------------------------------------------------------------------------
+
+type Ctx = { nodes: Node[]; byId: Map<string, Node>; edges: Edge[]; origin: XYPosition };
+
+// Boards beside their linked lists; everything else packed in reading order
+function grouped({ nodes, byId, edges, origin }: Ctx): Positions {
+    const used = new Set<string>();
+    const units: Unit[] = [];
+    for (const board of nodes.filter((n) => n.type === "kanban")) {
+        const items = readingOrder(
+            edges.filter((e) => e.target === board.id && byId.has(e.source) && !used.has(e.source)).map((e) => byId.get(e.source)!)
+        );
+        items.forEach((i) => used.add(i.id));
+        used.add(board.id);
+        units.push(boardUnit(board, items));
+    }
+    for (const n of nodes) if (!used.has(n.id)) units.push(single(n));
+    const order = new Map(readingOrder(units.map((u) => u.first)).map((n, i) => [n.id, i]));
+    units.sort((a, b) => order.get(a.first.id)! - order.get(b.first.id)!);
+    return packRows(units, origin);
+}
+
+// Left to right by due date (same day stacks up); the calendar leads, undated nodes sit below
+function timeline({ nodes, origin }: Ctx): Positions {
+    const dated = nodes.filter((n) => dueOf(n) && !isHub(n)).sort((a, b) => dueOf(a)!.localeCompare(dueOf(b)!));
+    const calendars = nodes.filter((n) => n.type === "calendar");
+    const rest = nodes.filter((n) => !dated.includes(n) && !calendars.includes(n));
+    const out: Positions = new Map();
+    let x = origin.x;
+    let rowH = 0;
+    for (const c of calendars) {
+        out.set(c.id, { x, y: origin.y });
+        x += size(c).w + GAP * 1.5;
+        rowH = Math.max(rowH, size(c).h);
+    }
+    // One column per date
+    const byDate = new Map<string, Node[]>();
+    for (const n of dated) byDate.set(dueOf(n)!, [...(byDate.get(dueOf(n)!) ?? []), n]);
+    for (const group of byDate.values()) {
+        let y = origin.y;
+        let colW = 0;
+        for (const n of group) {
+            out.set(n.id, { x, y });
+            y += size(n).h + GAP / 2;
+            colW = Math.max(colW, size(n).w);
+        }
+        rowH = Math.max(rowH, y - GAP / 2 - origin.y);
+        x += colW + GAP;
+    }
+    const width = Math.max(x - origin.x - GAP, 1100);
+    for (const [id, p] of packRows(readingOrder(rest).map(single), { x: origin.x, y: origin.y + rowH + GAP * 1.5 }, width)) out.set(id, p);
+    return out;
+}
+
+// One column per kind of node: boards, calendars, checklists, notes
+function byType({ nodes, origin }: Ctx): Positions {
+    const kinds = ["kanban", "calendar", "checklist", "note"];
+    const groups = [...kinds.map((k) => nodes.filter((n) => n.type === k)), nodes.filter((n) => !kinds.includes(n.type ?? ""))].filter((g) => g.length);
+    const out: Positions = new Map();
+    let x = origin.x;
+    for (const g of groups) {
+        const list = readingOrder(g);
+        const maxColH = Math.max(1400, ...list.map((n) => size(n).h));
+        let y = origin.y;
+        let colW = 0;
+        for (const n of list) {
+            if (y > origin.y && y - origin.y + size(n).h > maxColH) {
+                x += colW + GAP / 2;
+                y = origin.y;
+                colW = 0;
+            }
+            out.set(n.id, { x, y });
+            y += size(n).h + GAP / 2;
+            colW = Math.max(colW, size(n).w);
+        }
+        x += colW + GAP * 1.5;
+    }
+    return out;
+}
+
+// A neat table: rows and columns lined up, each column as wide as its widest node
+function grid({ nodes, origin }: Ctx): Positions {
+    const list = readingOrder(nodes);
+    const cols = Math.max(1, Math.min(list.length, Math.ceil(Math.sqrt(list.length * 1.4))));
+    const colW: number[] = new Array(cols).fill(0);
+    const rowH: number[] = [];
+    list.forEach((n, i) => {
+        const c = i % cols;
+        const r = Math.floor(i / cols);
+        colW[c] = Math.max(colW[c], size(n).w);
+        rowH[r] = Math.max(rowH[r] ?? 0, size(n).h);
+    });
+    const colX = colW.map((_, c) => colW.slice(0, c).reduce((sum, w) => sum + w + GAP / 2, 0));
+    const rowY = rowH.map((_, r) => rowH.slice(0, r).reduce((sum, h) => sum + h + GAP / 2, 0));
+    const out: Positions = new Map();
+    list.forEach((n, i) => out.set(n.id, { x: origin.x + colX[i % cols], y: origin.y + rowY[Math.floor(i / cols)] }));
+    return out;
+}
+
+// The biggest board or calendar in the middle, everything else in a ring around it
+function radial({ nodes, origin }: Ctx): Positions {
+    const hub = [...nodes].filter(isHub).sort((a, b) => size(b).w * size(b).h - size(a).w * size(a).h)[0];
+    const others = readingOrder(nodes.filter((n) => n !== hub));
+    const hs = size(hub);
+    const maxDiag = Math.max(...others.map((n) => Math.hypot(size(n).w, size(n).h)));
+    const around = others.reduce((sum, n) => sum + Math.max(size(n).w, size(n).h) + GAP, 0);
+    const r = Math.max(Math.hypot(hs.w, hs.h) / 2 + maxDiag / 2 + GAP, around / (2 * Math.PI));
+    const cx = origin.x + r + maxDiag / 2;
+    const cy = origin.y + r * 0.8 + maxDiag / 2;
+    const out: Positions = new Map([[hub.id, { x: Math.round(cx - hs.w / 2), y: Math.round(cy - hs.h / 2) }]]);
+    others.forEach((n, i) => {
+        const a = -Math.PI / 2 + (i / others.length) * Math.PI * 2;
+        const s = size(n);
+        out.set(n.id, { x: Math.round(cx + Math.cos(a) * r - s.w / 2), y: Math.round(cy + Math.sin(a) * r * 0.8 - s.h / 2) });
+    });
+    return out;
+}
+
+export type Layout = { id: string; name: string; compute: (ctx: Ctx) => Positions };
+
+const ALL: Record<string, Layout> = {
+    grouped: { id: "grouped", name: "Boards with their lists", compute: grouped },
+    timeline: { id: "timeline", name: "Timeline by due date", compute: timeline },
+    byType: { id: "byType", name: "Columns by type", compute: byType },
+    grid: { id: "grid", name: "Neat grid", compute: grid },
+    radial: { id: "radial", name: "Around the hub", compute: radial },
+};
+
+// Which layouts make sense for these nodes, best first
+export function layoutsFor(nodes: Node[], edges: Edge[]): Layout[] {
+    const ids = new Set(nodes.map((n) => n.id));
+    const linkedBoards = nodes.some((n) => n.type === "kanban" && edges.some((e) => e.target === n.id && ids.has(e.source)));
+    const dated = nodes.filter((n) => dueOf(n) && !isHub(n)).length;
+    const types = new Set(nodes.map((n) => n.type)).size;
+    const hub = nodes.some(isHub);
+    const picks: string[] = [];
+    if (linkedBoards) picks.push("grouped");
+    if (dated >= 3 || (dated >= 2 && nodes.some((n) => n.type === "calendar"))) picks.push("timeline");
+    if (hub && nodes.length >= 4 && nodes.length <= 12) picks.push("radial");
+    if (types >= 2 && nodes.length >= 4) picks.push("byType");
+    picks.push("grid");
+    if (!picks.includes("grouped")) picks.push("grouped");
+    return [...new Set(picks)].map((id) => ALL[id]);
+}
+
+// Work out a layout. Locked nodes never move. Pass ids to tidy only some nodes.
+// `attempt` picks the next layout in line (pressing Tidy again cycles through them).
+export function tidyLayout(allNodes: Node[], edges: Edge[], ids?: Set<string>, attempt = 0) {
+    const nodes = readingOrder(allNodes.filter((n) => (!ids || ids.has(n.id)) && !isLocked(n)));
+    if (nodes.length === 0) return { positions: new Map() as Positions, layout: null, count: 0 };
+    const options = layoutsFor(nodes, edges);
+    const layout = options[attempt % options.length];
+    const origin = { x: Math.min(...nodes.map((n) => n.position.x)), y: Math.min(...nodes.map((n) => n.position.y)) };
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const positions = layout.compute({ nodes, byId, edges, origin });
+    return { positions, layout, count: options.length };
 }
 
 // Glide nodes to new positions. Positions update every frame, so the links
@@ -99,8 +241,8 @@ export function tidyLayout(nodes: Node[], edges: Edge[], ids?: Set<string>): Map
 export function animatePositions(
     setNodes: Dispatch<SetStateAction<Node[]>>,
     getNodes: () => Node[],
-    targets: Map<string, XYPosition>,
-    duration = 520
+    targets: Positions,
+    duration = 560
 ): Promise<void> {
     const reduce = typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const start = new Map(getNodes().filter((n) => targets.has(n.id)).map((n) => [n.id, n.position]));

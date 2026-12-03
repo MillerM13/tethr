@@ -58,18 +58,27 @@ export const TEMPLATES: Template[] = [
         name: "Present tethr",
         emoji: "🎤",
         description: "A ready-made walkthrough of the app with the slide order already set. Press P to present it.",
+        // Three tidy rows. Reading order is the slide order, so the overview reads like the talk.
         build: () => {
             const c = canvas();
+            // Row 1: the intro
             c.add("note", 0, 0, {
                 title: "Welcome to tethr",
                 text: "One canvas for checklists, notes, calendars and boards.\nSimple when you need a quick list, powerful when you need a whole project.",
                 presentOrder: 0,
-            }, { width: 300, height: 220 });
-            c.add("checklist", 340, 0, {
+            }, { width: 440, height: 260 });
+            c.add("note", 480, 0, {
+                title: "Today's agenda",
+                text: "1. What tethr is\n2. Live demo\n3. How it's built\n4. What's next",
+                dueDate: due(1),
+                presentOrder: 1,
+            }, { width: 420, height: 260 });
+            c.add("checklist", 940, 0, {
                 title: "What you can do",
                 items: [item("Drop nodes anywhere"), item("Link them to a board"), item("Zoom out for the big picture"), item("Present right from the canvas")],
-                presentOrder: 1,
-            }, { width: 280, height: 260 });
+                presentOrder: 2,
+            }, { width: 460, height: 260 });
+            // Row 2: the demo
             const build = c.add("checklist", 0, 300, {
                 title: "Building tethr",
                 description: "Our progress this semester",
@@ -79,23 +88,23 @@ export const TEMPLATES: Template[] = [
                     item("Polish and presentation mode", "in-progress"),
                     item("AI and live collaboration"),
                 ],
-                presentOrder: 2,
-            }, { width: 280, height: 320 });
-            const board = c.add("kanban", 340, 320, { title: "Project board", presentOrder: 3 });
+                presentOrder: 3,
+            }, { width: 360, height: 380 });
+            const board = c.add("kanban", 400, 300, { title: "Project board", presentOrder: 4 }, { width: 620, height: 380 });
             c.link(build, board);
-            c.add("calendar", 960, 0, { presentOrder: 4 });
-            c.add("note", 960, 440, { title: "Class presentation", text: "Live demo of tethr", dueDate: due(1), presentOrder: 5 }, { width: 260, height: 160 });
-            c.add("note", 1360, 0, {
+            c.add("calendar", 1060, 300, { presentOrder: 5 }, { width: 340, height: 380 });
+            // Row 3: the wrap-up
+            c.add("note", 0, 720, {
                 title: "How it's built",
-                text: "Next.js + React\nReact Flow for the canvas\nSupabase for accounts and saving\nVercel for hosting",
+                text: "Next.js + React for the app\nReact Flow for the canvas\nSupabase for accounts, saving and security\nVercel for hosting",
                 presentOrder: 6,
-            }, { width: 280, height: 220 });
-            c.add("note", 1360, 260, {
+            }, { width: 680, height: 240 });
+            c.add("note", 720, 720, {
                 title: "What's next",
                 text: "Canvases inside canvases\nFrames to group nodes\nVersion history\nAI that builds canvases for you",
                 dueDate: due(9),
                 presentOrder: 7,
-            }, { width: 280, height: 240 });
+            }, { width: 680, height: 240 });
             return c.done();
         },
     },

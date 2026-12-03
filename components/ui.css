@@ -581,8 +581,8 @@ kbd {
 .tt-far-date strong { font-size: min(calc(18 * var(--u)), 9cqw, 12cqh); line-height: 1.25; }
 .tt-far-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: min(calc(6 * var(--u)), 2.5cqh); }
 .tt-far-title {
-    font-size: min(calc(22 * var(--u)), 15cqw, 22cqh); font-weight: 750; line-height: 1.12; letter-spacing: -0.015em;
-    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere;
+    font-size: min(calc(22 * var(--u)), 15cqw, 17cqh, var(--title-fit, 15cqw)); font-weight: 750; line-height: 1.12; letter-spacing: -0.015em;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word;
 }
 .tt-far-detail {
     font-size: min(calc(13 * var(--u)), 7.5cqw, 10cqh); font-weight: 500; color: var(--n-dim); line-height: 1.3;
@@ -616,7 +616,7 @@ kbd {
 @container (max-width: 330px) {
     .tt-far-kind, .tt-far-preview { display: none; }
     .tt-far-detail { -webkit-line-clamp: 1; }
-    .tt-far-title { font-size: min(calc(24 * var(--u)), 16cqw, 22cqh); -webkit-line-clamp: 2; }
+    .tt-far-title { font-size: min(calc(24 * var(--u)), 16cqw, 18cqh, var(--title-fit, 16cqw)); -webkit-line-clamp: 2; }
     .tt-far-icon { width: min(calc(30 * var(--u)), 17cqw, 20cqh); }
     .tt-far-due { font-size: min(calc(12 * var(--u)), 7.5cqw, 9cqh); }
     .tt-far-ring { width: min(calc(46 * var(--u)), 24cqw, 26cqh); }

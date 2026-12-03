@@ -126,6 +126,7 @@ function CanvasInner({
     const { confirm, toast } = useDialogs();
     const { undo, redo } = useHistory({ nodes, edges, setNodes, setEdges, ready: loaded });
     useDragAnywhere();
+    const [menu, setMenu] = useState<MenuState | null>(null);
     const startPresenting = useCallback(
         (options: PresentOptions) => {
             setMenu(null);
@@ -167,7 +168,6 @@ function CanvasInner({
         [confirm, settings.confirmDelete]
     );
     const flyTo = useFlyTo();
-    const [menu, setMenu] = useState<MenuState | null>(null);
     const closeMenu = useCallback(() => setMenu(null), []);
     const menuNode = menu?.kind === "node" ? nodes.find((n) => n.id === menu.id) : undefined;
     useCanvasShortcuts(setNodes, flyTo);
@@ -354,17 +354,24 @@ function CanvasInner({
         };
     }, [toast]);
 
-    // ---- Tidy up: arrange nodes neatly, boards next to their linked lists ----
+    // ---- Tidy up: picks the layout that suits what's on the canvas; ----
+    // ---- tidying again within a few seconds tries the next layout     ----
+    const lastTidy = useRef({ at: 0, attempt: 0, key: "" });
     const tidy = useCallback(async () => {
         const all = getNodes();
         const selected = all.filter((n) => n.selected).map((n) => n.id);
         const ids = selected.length >= 2 ? new Set(selected) : undefined;
-        const targets = tidyLayout(all, getEdges(), ids);
-        if (targets.size === 0) return;
+        const key = selected.length >= 2 ? selected.sort().join(",") : "all";
+        const again = performance.now() - lastTidy.current.at < 8000 && lastTidy.current.key === key;
+        const attempt = again ? lastTidy.current.attempt + 1 : 0;
+        const { positions, layout, count } = tidyLayout(all, getEdges(), ids, attempt);
+        if (!layout || positions.size === 0) return;
         setMenu(null);
-        await animatePositions(setNodes, getNodes, targets);
-        await fitView(ids ? { ...FIT_ALL, nodes: [...targets.keys()].map((id) => ({ id })) } : FIT_ALL);
-    }, [getNodes, getEdges, setNodes, fitView]);
+        toast(count > 1 ? `${layout.name} · tidy again for another layout` : layout.name);
+        await animatePositions(setNodes, getNodes, positions);
+        lastTidy.current = { at: performance.now(), attempt, key };
+        await fitView(ids ? { ...FIT_ALL, nodes: [...positions.keys()].map((id) => ({ id })) } : FIT_ALL);
+    }, [getNodes, getEdges, setNodes, fitView, toast]);
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
