@@ -4,7 +4,8 @@ import { useEffect } from "react";
 const TEXT_FIELD = "textarea, input:not([type]), input[type='text'], input[type='search']";
 
 // Things that must keep their own press-and-drag behaviour
-const KEEP = "[draggable='true'], select, input[type='range'], .tt-keep-nodrag";
+const KEEP =
+    "[draggable='true'], select, input[type='range'], .react-flow__handle, .react-flow__resize-control, .tt-keep-nodrag";
 
 // Set while a node drag is happening, so the click that ends it doesn't also
 // press whatever button the pointer was over (like a calendar day)

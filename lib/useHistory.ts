@@ -49,6 +49,7 @@ export function useHistory({
     const current = useRef<string | null>(null);
     const latest = useRef({ nodes, edges });
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const restoring = useRef(false);
 
     const record = useCallback((n: Node[], e: Edge[]) => {
         if (n.some((x) => x.dragging || x.resizing)) return; // wait until the drag ends
@@ -77,6 +78,11 @@ export function useHistory({
         latest.current = { nodes, edges };
         if (!ready) return;
         if (timer.current) clearTimeout(timer.current);
+        if (restoring.current) {
+            // This change is undo/redo putting an old version back, not a new edit
+            restoring.current = false;
+            return;
+        }
         if (current.current !== null && structure(prev.nodes, prev.edges) !== structure(nodes, edges)) {
             // Adding, deleting, or linking is its own undo step: save any typing
             // that was still settling, then save this change right away
@@ -91,6 +97,7 @@ export function useHistory({
         (snap: string) => {
             const data = JSON.parse(snap) as { nodes: Node[]; edges: Edge[] };
             current.current = snap;
+            restoring.current = true;
             setNodes(data.nodes);
             setEdges(data.edges);
         },

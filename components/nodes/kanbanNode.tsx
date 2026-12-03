@@ -2,6 +2,7 @@
 import { useMemo, useState } from "react";
 import { NodeResizer, useNodes, useReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import { useOverFlowing } from "@/lib/useOverFlowing";
+import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { STATUSES, isStatus, itemStatus, type Status } from "./status";
@@ -66,6 +67,8 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
     const title = typeof data?.title === "string" ? data.title : "Kanban";
     const flyTo = useFlyTo();
     const removeNode = useDeleteNode(id, "kanban board");
+    // Text grows a little as you make the node bigger
+    const [scaleRef, scale] = useNodeScale(560, 380);
     const [bodyRef, bodyOverflowing] = useOverFlowing<HTMLDivElement>();
     const [dragKey, setDragKey] = useState<string | null>(null);
     const [overColumn, setOverColumn] = useState<Status | null>(null);
@@ -237,7 +240,9 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
                 .kb-move:hover { background: var(--n-hover); color: var(--n-text); }
             `}</style>
             <div
+                ref={scaleRef}
                 style={{
+                    zoom: scale,
                     background: "var(--n-bg)",
                     color: "var(--n-text)",
                     border: "1px solid var(--n-border)",

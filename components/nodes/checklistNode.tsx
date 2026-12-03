@@ -2,6 +2,7 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 import {useOverFlowing} from "@/lib/useOverFlowing"; // CHANGED: added useReactFlow
+import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, itemStatus, type Status } from "./status";
 import { ItemHandles, useIsOnBoard } from "./links";
@@ -33,6 +34,8 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
     const items = d.items ?? [];
     const [itemsRef, itemsOverflowing] = useOverFlowing<HTMLDivElement>();
     const removeNode = useDeleteNode(id, "checklist");
+    // Text grows a little as you make the node bigger
+    const [scaleRef, scale] = useNodeScale(250, 250);
     const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
     // Status buttons only matter once this checklist is linked to a kanban board
     const onBoard = useIsOnBoard(id);
@@ -89,7 +92,9 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                 handleStyle={{ background: "var(--n-accent)", width: 8, height: 8, borderRadius: 2 }}
             />
             <div
+                ref={scaleRef}
                 style={{
+                    zoom: scale,
                     background: "var(--n-bg)",
                     color: "var(--n-text)",
                     border: "1px solid var(--n-border)",

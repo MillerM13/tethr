@@ -4,6 +4,7 @@ import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 import { useMemo } from "react";
 import { findDatesInText, formatDate } from "@/lib/dates";
 import {useOverFlowing} from "@/lib/useOverFlowing";
+import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, isStatus } from "./status";
 import { ItemHandles, useIsOnBoard } from "./links";
@@ -23,6 +24,8 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
     const text = d.text ?? "";
     const [bodyRef, bodyOverflowing] = useOverFlowing<HTMLTextAreaElement>();
     const removeNode = useDeleteNode(id, "note");
+    // Text grows a little as you make the node bigger
+    const [scaleRef, scale] = useNodeScale(250, 250);
     const onBoard = useIsOnBoard(id);
 
     const suggestions = useMemo(
@@ -43,7 +46,9 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                 handleStyle={{ background: "var(--n-accent)", width: 8, height: 8, borderRadius: 2 }}
             />
             <div
+                ref={scaleRef}
                 style={{
+                    zoom: scale,
                     background: "var(--n-bg)",
                     color: "var(--n-text)",
                     border: "1px solid var(--n-border)",

@@ -13,6 +13,7 @@ import {
     toISO,
 } from "@/lib/dates";
 import { useOverFlowing } from "@/lib/useOverFlowing";
+import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { itemStatus } from "./status";
@@ -78,6 +79,8 @@ export default function CalendarNode({ id, selected }: NodeProps) {
     const [setOverflowEl, bodyOverflowing] = useOverFlowing<HTMLDivElement>();
     const bodyEl = useRef<HTMLDivElement | null>(null);
     const removeNode = useDeleteNode(id, "calendar");
+    // Text grows a little as you make the node bigger
+    const [scaleRef, scale] = useNodeScale(360, 400);
 
     // Keep "now" fresh for the time line and the today highlight
     useEffect(() => {
@@ -576,7 +579,9 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                 }
             `}</style>
             <div
+                ref={scaleRef}
                 style={{
+                    zoom: scale,
                     background: "var(--n-bg)",
                     color: "var(--n-text)",
                     border: "1px solid var(--n-border)",
