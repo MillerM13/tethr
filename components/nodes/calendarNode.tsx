@@ -1,7 +1,8 @@
 "use client";
 import { Trash2 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { NodeResizer, useNodes, useReactFlow, type Node, type NodeProps } from "@xyflow/react";
+import { NodeResizer, useReactFlow, type Node, type NodeProps } from "@xyflow/react";
+import { useFromNodes } from "@/lib/useFromNodes";
 import {
     MONTH_NAMES,
     WEEKDAYS,
@@ -74,8 +75,21 @@ function isDone(n: Node) {
     return false;
 }
 
+// Every node on the canvas that has a due date, soonest first
+function collectEvents(nodes: Node[]): CalendarEvent[] {
+    const list: CalendarEvent[] = [];
+    for (const n of nodes) {
+        const due = n.data?.dueDate;
+        if (!isISODate(due)) continue;
+        const rawTitle = n.data?.title;
+        const kind = n.type ? n.type[0].toUpperCase() + n.type.slice(1) : "Untitled";
+        const title = typeof rawTitle === "string" && rawTitle.trim() ? rawTitle : kind;
+        list.push({ id: n.id, title, type: n.type ?? "node", iso: due, done: isDone(n) });
+    }
+    return list.sort((a, b) => a.iso.localeCompare(b.iso));
+}
+
 export default function CalendarNode({ id, selected }: NodeProps) {
-    const nodes = useNodes();
     const { setNodes } = useReactFlow();
     const flyTo = useFlyTo();
     const [view, setView] = useState<View>("month");
@@ -95,19 +109,8 @@ export default function CalendarNode({ id, selected }: NodeProps) {
 
     const todayISO = toISO(now);
 
-    // Every node on the canvas that has a due date
-    const events = useMemo(() => {
-        const list: CalendarEvent[] = [];
-        for (const n of nodes) {
-            const due = n.data?.dueDate;
-            if (!isISODate(due)) continue;
-            const rawTitle = n.data?.title;
-            const kind = n.type ? n.type[0].toUpperCase() + n.type.slice(1) : "Untitled";
-            const title = typeof rawTitle === "string" && rawTitle.trim() ? rawTitle : kind;
-            list.push({ id: n.id, title, type: n.type ?? "node", iso: due, done: isDone(n) });
-        }
-        return list.sort((a, b) => a.iso.localeCompare(b.iso));
-    }, [nodes]);
+    // Every node on the canvas that has a due date (re-renders only when that list changes)
+    const events = useFromNodes(collectEvents);
 
     const eventsByDate = useMemo(() => {
         const map: Record<string, CalendarEvent[]> = {};

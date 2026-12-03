@@ -29,7 +29,7 @@ type Active =
 type DialogApi = {
     confirm: (opts: ConfirmOptions) => Promise<boolean>;
     prompt: (opts: PromptOptions) => Promise<string | null>;
-    toast: (text: string) => void;
+    toast: (text: string, tone?: "error") => void;
 };
 
 const DialogContext = createContext<DialogApi | null>(null);
@@ -103,7 +103,7 @@ function PromptBody({ opts, onDone}: { opts: PromptOptions; onDone: (value: stri
 
 export function DialogProvider({ children}: { children: ReactNode }) {
     const [active, setActive] = useState<Active | null>(null);
-    const [toasts, setToasts] = useState<{ id: number; text: string }[]>([]);
+    const [toasts, setToasts] = useState<{ id: number; text: string; tone?: "error" }[]>([]);
     const counter = useRef(0);
 
     const confirm = useCallback(
@@ -122,9 +122,9 @@ export function DialogProvider({ children}: { children: ReactNode }) {
         []
     );
 
-    const toast = useCallback((text: string) => {
+    const toast = useCallback((text: string, tone?: "error") => {
         const id = ++counter.current;
-        setToasts((t) => [...t, { id, text }]);
+        setToasts((t) => [...t, { id, text, tone }]);
         setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2800);
     }, []);
 
@@ -160,7 +160,7 @@ export function DialogProvider({ children}: { children: ReactNode }) {
             </Modal>
             <div className="tt-toasts" aria-live="polite">
                 {toasts.map((t) => (
-                    <div key={t.id} className="tt-toast">
+                    <div key={t.id} className={`tt-toast${t.tone ? ` ${t.tone}` : ""}`} role={t.tone ? "alert" : undefined}>
                         {t.text}
                     </div>
                 ))}

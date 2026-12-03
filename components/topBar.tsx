@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Check, ChevronDown, LayoutTemplate, ListOrdered, LogOut, Pencil, Play, Plus, Search, Settings, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Cloud, CloudOff, HardDrive, LayoutTemplate, ListOrdered, LogOut, Pencil, Play, Plus, Search, Settings, Trash2 } from "lucide-react";
 import { isMac } from "./contextMenu";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -155,10 +155,30 @@ export default function TopBar({
                 </span>
             </button>
 
-            {userEmail && saveStatus !== "idle" && (
-                <span className={`tt-status${saveStatus === "error" ? " error" : ""}`} role="status">
-        {saveStatus === "saving" ? "Saving..." : saveStatus === "saved" ? "Saved" : "Couldn't save"}
-    </span>
+            {saveStatus !== "idle" && (
+                // Signed in: saved to your account. Guest: saved in this browser only.
+                <span
+                    className={`tt-status ${saveStatus}`}
+                    role="status"
+                    title={
+                        saveStatus === "error"
+                            ? "Your last change wasn't saved. Check your connection; it will retry on the next edit."
+                            : userEmail
+                              ? "Saved to your account"
+                              : "Saved in this browser only. Sign in to keep it in your account and use it on other devices."
+                    }
+                >
+                    {saveStatus === "error" ? <CloudOff size={14} /> : userEmail ? <Cloud size={14} /> : <HardDrive size={14} />}
+                    <span className="tt-status-text">
+                        {saveStatus === "saving"
+                            ? "Saving..."
+                            : saveStatus === "error"
+                              ? "Couldn't save"
+                              : userEmail
+                                ? "Saved"
+                                : "Saved on this device"}
+                    </span>
+                </span>
             )}
 
             <button className="tt-icon-btn" onClick={onOpenSettings} aria-label="Settings" title="Settings">

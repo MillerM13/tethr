@@ -44,7 +44,7 @@ import { useHistory } from "@/lib/useHistory";
 import { useSmartWheel } from "@/lib/useSmartWheel";
 import { ZoomPercent, ZoomWatcher } from "./canvasZoom";
 import { PresentPanel, Presenter } from "./presentation";
-import { loadPresentOptions, type PresentOptions } from "@/lib/presentation";
+import { loadPresentOptions, slideOrder, type PresentOptions } from "@/lib/presentation";
 import { animatePositions, tidyLayout } from "@/lib/tidy";
 import TemplatePicker from "./ui/templatePicker";
 import type { Template } from "@/lib/templates";
@@ -52,10 +52,13 @@ import { onNodeDragStarted, useDragAnywhere } from "@/lib/useDragAnywhere";
 import { isValidLink, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
 import { describeNode } from "@/lib/nodeText";
+import { useFromNodes } from "@/lib/useFromNodes";
 
 // Every summary card shares one title size, set by the longest word on the canvas,
 // so cards side by side (like Monday ... Wednesday) always match. Very long words
 // (over 12 letters) are allowed to wrap rather than shrinking everything.
+const countSlides = (nodes: Node[]) => slideOrder(nodes).slides.length;
+
 function longestTitleWord(nodes: Node[]) {
     let longest = 6;
     for (const n of nodes) {
@@ -151,15 +154,23 @@ function CanvasInner({
         const onKey = (e: KeyboardEvent) => {
             if (presenting || e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== "p") return;
             if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
-            if (getNodes().length === 0) return;
             e.preventDefault();
             startPresenting(loadPresentOptions());
         };
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [presenting, startPresenting, getNodes]);
+    }, [presenting, startPresenting]);
+
+    // Every way of starting (P, the top button, the slide list, Ctrl+K) lands here:
+    // with nothing to show, say why instead of opening an empty presentation
+    const slideCount = useFromNodes(countSlides);
+    useEffect(() => {
+        if (!presenting || slideCount > 0) return;
+        onStopPresenting();
+        toast(nodes.length === 0 ? "Add a node to present it" : "Every slide is skipped · open the slide list to include some", "error");
+    }, [presenting, slideCount, nodes.length, onStopPresenting, toast]);
     const flowRef = useRef<HTMLDivElement>(null);
-    const titleLongest = useMemo(() => longestTitleWord(nodes), [nodes]);
+    const titleLongest = useFromNodes(longestTitleWord);
     useSmartWheel(flowRef, settings.wheel);
     const allLocked = nodes.length > 0 && nodes.every(isLocked);
 
@@ -377,7 +388,15 @@ function CanvasInner({
         const again = performance.now() - lastTidy.current.at < 8000 && lastTidy.current.key === key;
         const attempt = again ? lastTidy.current.attempt + 1 : 0;
         const { positions, layout, count } = tidyLayout(all, getEdges(), ids, attempt);
-        if (!layout || positions.size === 0) return;
+        if (!layout || positions.size === 0) {
+            const scope = ids ? all.filter((n) => ids.has(n.id)) : all;
+            if (scope.length > 0 && scope.every(isLocked)) {
+                toast(ids ? "Those nodes are locked · unlock them to tidy" : "Every node is locked · unlock to tidy", "error");
+            } else if (scope.length === 0) {
+                toast("Nothing to tidy yet", "error");
+            }
+            return;
+        }
         setMenu(null);
         toast(count > 1 ? `${layout.name} · tidy again for another layout` : layout.name);
         await animatePositions(setNodes, getNodes, positions);
@@ -465,12 +484,17 @@ function CanvasInner({
                 nodeDragThreshold={4}
                 isValidConnection={(c) => isValidLink(getNode(c.source), getNode(c.target))}
                 elevateNodesOnSelect={false}
+                nodesDraggable={!presenting}
+                nodesConnectable={!presenting}
+                elementsSelectable={!presenting}
                 onNodeContextMenu={(e, node) => {
                     e.preventDefault();
+                    if (presenting) return;
                     setMenu({ kind: "node", id: node.id, x: e.clientX, y: e.clientY });
                 }}
                 onPaneContextMenu={(e) => {
                     e.preventDefault();
+                    if (presenting) return;
                     setMenu({ kind: "pane", x: e.clientX, y: e.clientY });
                 }}
                 onPaneClick={closeMenu}
@@ -567,7 +591,7 @@ function CanvasInner({
                     onClose={onClosePresentPanel}
                 />
             )}
-            {presenting && (
+            {presenting && slideCount > 0 && (
                 <Presenter nodes={nodes} setNodes={setNodes} options={presenting} onExit={onStopPresenting} />
             )}
         </div>

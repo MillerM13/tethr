@@ -236,6 +236,7 @@ export function Presenter({
     const { fitView, getViewport, setViewport } = useReactFlow();
     const [index, setIndex] = useState(0);
     const [chromeVisible, setChromeVisible] = useState(true);
+    const [editing, setEditing] = useState(false);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const before = useRef<Viewport | null>(null);
     const wasFullscreen = useRef(false);
@@ -261,7 +262,15 @@ export function Presenter({
         const root = document.documentElement;
         root.classList.add("tt-presenting");
         root.requestFullscreen?.().then(
-            () => (wasFullscreen.current = true),
+            () => {
+                wasFullscreen.current = true;
+                // In fullscreen the browser normally keeps Esc for itself (and leaves fullscreen).
+                // Locking it lets a quick Esc just stop typing; holding Esc still leaves fullscreen.
+                // Chrome and Edge support this; elsewhere Ctrl+Enter does the same job.
+                (navigator as Navigator & { keyboard?: { lock?: (keys: string[]) => Promise<void> } }).keyboard
+                    ?.lock?.(["Escape"])
+                    .catch(() => {});
+            },
             () => {}
         );
         const onFullscreen = () => {
@@ -271,6 +280,7 @@ export function Presenter({
         document.addEventListener("fullscreenchange", onFullscreen);
         return () => {
             document.removeEventListener("fullscreenchange", onFullscreen);
+            (navigator as Navigator & { keyboard?: { unlock?: () => void } }).keyboard?.unlock?.();
             root.classList.remove("tt-presenting");
             if (before.current) void setViewport(before.current, { duration: 600 });
         };
@@ -294,11 +304,25 @@ export function Presenter({
     useEffect(() => {
         function onKey(e: KeyboardEvent) {
             const typing = (e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true']");
-            if (e.key === "Escape") {
-                if (typing) (e.target as HTMLElement).blur();
-                else exit();
+            // Esc or Ctrl+Enter while typing: stop typing and carry on presenting
+            if (typing && (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey)))) {
+                (e.target as HTMLElement).blur();
                 e.preventDefault();
                 e.stopPropagation();
+                return;
+            }
+            if (e.key === "Escape") {
+                exit();
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+            // Presentation clickers send PageDown / PageUp, so those always change slides, even mid-typing
+            if (e.key === "PageDown" || e.key === "PageUp") {
+                if (typing) (e.target as HTMLElement).blur();
+                e.preventDefault();
+                e.stopPropagation();
+                go(e.key === "PageDown" ? 1 : -1);
                 return;
             }
             if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -314,6 +338,27 @@ export function Presenter({
         window.addEventListener("keydown", onKey, true);
         return () => window.removeEventListener("keydown", onKey, true);
     }, [go, exit, steps.length]);
+
+    // Show a hint while you're typing in a node, so it's clear how to get back to the slides
+    useEffect(() => {
+        const check = () => {
+            const el = document.activeElement as HTMLElement | null;
+            setEditing(!!el?.closest(".react-flow__node") && !!el.closest("input, textarea, select, [contenteditable='true']"));
+        };
+        const later = () => setTimeout(check, 0); // focus has moved by the next tick
+        document.addEventListener("focusin", check);
+        document.addEventListener("focusout", later);
+        return () => {
+            document.removeEventListener("focusin", check);
+            document.removeEventListener("focusout", later);
+        };
+    }, []);
+
+    // Leaving a slide (by key or button) also stops any typing in it
+    useEffect(() => {
+        const el = document.activeElement as HTMLElement | null;
+        if (el?.closest(".react-flow__node")) el.blur();
+    }, [index]);
 
     // Controls fade away while you talk and come back when the mouse moves
     useEffect(() => {
@@ -337,12 +382,24 @@ export function Presenter({
 
     return (
         <>
-            {/* Dim everything except the current node */}
-            {options.dimOthers && step?.kind === "node" && (
-                <style>{`
+            {/* Only the current slide's node can be used; on an overview nothing can. Dim the rest if asked. */}
+            {step && (
+                <style>{
+                    step.kind === "node"
+                        ? `
+                    .tt-presenting .react-flow__node:not([data-id="${CSS.escape(step.id)}"]),
+                    .tt-presenting .react-flow__node:not([data-id="${CSS.escape(step.id)}"]) * { pointer-events: none !important; }
+                    .tt-presenting .react-flow__node[data-id="${CSS.escape(step.id)}"] { pointer-events: all !important; }
+                    ${options.dimOthers ? `
                     .tt-presenting .react-flow__node:not([data-id="${CSS.escape(step.id)}"]) { opacity: 0.16; filter: saturate(0.5) blur(1.5px); }
-                    .tt-presenting .react-flow__edge { opacity: 0.2; }
-                `}</style>
+                    .tt-presenting .react-flow__edge { opacity: 0.2; }` : ""}`
+                        : `.tt-presenting .react-flow__node, .tt-presenting .react-flow__node * { pointer-events: none !important; }`
+                }</style>
+            )}
+            {editing && (
+                <div className="tt-present-editing" role="status">
+                    Editing · <kbd>Esc</kbd> or <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to get back to your slides
+                </div>
             )}
             <div className="tt-present-progress" style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
 

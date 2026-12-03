@@ -1,7 +1,8 @@
 "use client";
 import { Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
-import { NodeResizer, useNodes, useReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import { useCallback, useState } from "react";
+import { NodeResizer, useReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
+import { useFromNodes } from "@/lib/useFromNodes";
 import { useOverFlowing } from "@/lib/useOverFlowing";
 import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
@@ -63,8 +64,7 @@ function collectCards(nodes: Node[], linked: Set<string>): Card[] {
 }
 
 export default function KanbanNode({ id, data, selected }: NodeProps) {
-    const nodes = useNodes();
-    const { setNodes, setEdges, updateNodeData } = useReactFlow();
+    const { setNodes, setEdges, updateNodeData, getNode } = useReactFlow();
     const linkedIds = useLinkedIds(id);
     const title = typeof data?.title === "string" ? data.title : "Kanban";
     const flyTo = useFlyTo();
@@ -75,17 +75,30 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
     const [dragKey, setDragKey] = useState<string | null>(null);
     const [overColumn, setOverColumn] = useState<Status | null>(null);
 
-    const cards = useMemo(() => collectCards(nodes, new Set(linkedIds)), [nodes, linkedIds]);
-    const linkable = nodes.filter((n) => (n.type === "checklist" || n.type === "note") && !linkedIds.includes(n.id));
+    // Only the linked nodes' items, plus which checklists/notes could still be linked.
+    // The board re-renders when those change, not on every edit anywhere on the canvas.
+    const { cards, linkable } = useFromNodes(
+        useCallback(
+            (nodes: Node[]) => {
+                const linked = new Set(linkedIds);
+                return {
+                    cards: collectCards(nodes, linked),
+                    linkable: nodes.filter((n) => (n.type === "checklist" || n.type === "note") && !linked.has(n.id)).map((n) => n.id),
+                };
+            },
+            [linkedIds]
+        )
+    );
 
     // One click to link every checklist and note that isn't on this board yet
     function linkAll() {
-        const board = nodes.find((n) => n.id === id);
-        const newEdges: Edge[] = linkable.map((n) => ({
-            id: `e-${n.id}-${id}`,
-            source: n.id,
+        // Live positions, so each link leaves from the side facing the board
+        const board = getNode(id);
+        const newEdges: Edge[] = linkable.map((nodeId) => ({
+            id: `e-${nodeId}-${id}`,
+            source: nodeId,
             target: id,
-            ...sidesFor(n, board),
+            ...sidesFor(getNode(nodeId), board),
         }));
         setEdges((es) => [...es, ...newEdges]);
     }
