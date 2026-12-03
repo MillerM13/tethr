@@ -1,10 +1,11 @@
 "use client";
 import { useMemo, useState } from "react";
-import { NodeResizer, useNodes, useReactFlow, type Node, type NodeProps } from "@xyflow/react";
+import { NodeResizer, useNodes, useReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import { useOverFlowing } from "@/lib/useOverFlowing";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { STATUSES, isStatus, itemStatus, type Status } from "./status";
+import { NodeHandles, useLinkedIds } from "./links";
 
 type Card = {
     key: string; // unique across the board
@@ -24,10 +25,11 @@ function cleanTitle(raw: unknown, fallback: string) {
     return typeof raw === "string" && raw.trim() ? raw.trim() : fallback;
 }
 
-// Gather every checklist item and every note on the canvas
-function collectCards(nodes: Node[]): Card[] {
+// Gather the items and notes from the nodes linked to this board
+function collectCards(nodes: Node[], linked: Set<string>): Card[] {
     const cards: Card[] = [];
     for (const n of nodes) {
+        if (!linked.has(n.id)) continue;
         if (n.type === "checklist") {
             const listTitle = cleanTitle(n.data?.title, "Checklist");
             const items = Array.isArray(n.data?.items) ? (n.data.items as ChecklistItem[]) : [];
@@ -57,16 +59,31 @@ function collectCards(nodes: Node[]): Card[] {
     return cards;
 }
 
-export default function KanbanNode({ id, selected }: NodeProps) {
+export default function KanbanNode({ id, data, selected }: NodeProps) {
     const nodes = useNodes();
-    const { setNodes, updateNodeData } = useReactFlow();
+    const { setNodes, setEdges, updateNodeData } = useReactFlow();
+    const linkedIds = useLinkedIds(id);
+    const title = typeof data?.title === "string" ? data.title : "Kanban";
     const flyTo = useFlyTo();
     const removeNode = useDeleteNode(id, "kanban board");
     const [bodyRef, bodyOverflowing] = useOverFlowing<HTMLDivElement>();
     const [dragKey, setDragKey] = useState<string | null>(null);
     const [overColumn, setOverColumn] = useState<Status | null>(null);
 
-    const cards = useMemo(() => collectCards(nodes), [nodes]);
+    const cards = useMemo(() => collectCards(nodes, new Set(linkedIds)), [nodes, linkedIds]);
+    const linkable = nodes.filter((n) => (n.type === "checklist" || n.type === "note") && !linkedIds.includes(n.id));
+
+    // One click to link every checklist and note that isn't on this board yet
+    function linkAll() {
+        const newEdges: Edge[] = linkable.map((n) => ({
+            id: `e-${n.id}-${id}`,
+            source: n.id,
+            sourceHandle: "r",
+            target: id,
+            targetHandle: "l",
+        }));
+        setEdges((es) => [...es, ...newEdges]);
+    }
 
     // Writes the new status back to the checklist item or note it came from
     function move(card: Card, status: Status) {
@@ -199,6 +216,7 @@ export default function KanbanNode({ id, selected }: NodeProps) {
 
     return (
         <>
+            <NodeHandles />
             <NodeResizer
                 isVisible={selected}
                 minWidth={420}
@@ -234,7 +252,26 @@ export default function KanbanNode({ id, selected }: NodeProps) {
             >
                 {/* Header */}
                 <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
-                    <span style={{ flex: 1, fontSize: 16, fontWeight: 600 }}>Kanban</span>
+                    <input
+                        className="nodrag"
+                        value={title}
+                        onChange={(e) => updateNodeData(id, { title: e.target.value })}
+                        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                        placeholder="Board name"
+                        aria-label="Board name"
+                        style={{
+                            flex: 1,
+                            minWidth: 0,
+                            fontSize: 16,
+                            fontWeight: 600,
+                            color: "var(--n-text)",
+                            background: "transparent",
+                            border: "none",
+                            outline: "none",
+                            padding: 0,
+                            fontFamily: "inherit",
+                        }}
+                    />
                     <span style={{ fontSize: 11, color: "var(--n-faint)" }}>
                         {cards.length} card{cards.length === 1 ? "" : "s"}
                     </span>
@@ -253,6 +290,47 @@ export default function KanbanNode({ id, selected }: NodeProps) {
                         🗑
                     </button>
                 </div>
+
+                {linkedIds.length === 0 && (
+                    <div
+                        className="nodrag"
+                        style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 10,
+                            padding: "8px 10px",
+                            marginBottom: 8,
+                            fontSize: 11,
+                            lineHeight: 1.4,
+                            color: "var(--n-dim)",
+                            background: "var(--n-accent-soft)",
+                            borderRadius: 8,
+                        }}
+                    >
+                        <span style={{ flex: 1 }}>
+                            Drag from the dot on the edge of a checklist or note to this board to put it here.
+                        </span>
+                        {linkable.length > 0 && (
+                            <button
+                                onClick={linkAll}
+                                style={{
+                                    flexShrink: 0,
+                                    padding: "4px 10px",
+                                    fontSize: 11,
+                                    fontWeight: 500,
+                                    color: "white",
+                                    background: "var(--n-accent)",
+                                    border: "none",
+                                    borderRadius: 6,
+                                    cursor: "pointer",
+                                    fontFamily: "inherit",
+                                }}
+                            >
+                                Link all ({linkable.length})
+                            </button>
+                        )}
+                    </div>
+                )}
 
                 {/* Columns */}
                 <div

@@ -6,6 +6,7 @@ import { findDatesInText, formatDate } from "@/lib/dates";
 import {useOverFlowing} from "@/lib/useOverFlowing";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, isStatus } from "./status";
+import { NodeHandles, useLinkedTypes } from "./links";
 
 
 type NoteData = {
@@ -16,12 +17,13 @@ type NoteData = {
 };
 
 export default function NoteNode({ id, data, selected }: NodeProps) {
-    const { updateNodeData, deleteElements } = useReactFlow();
+    const { updateNodeData } = useReactFlow();
     const d = data as NoteData;
     const title = d.title ?? "Note";
     const text = d.text ?? "";
     const [bodyRef, bodyOverflowing] = useOverFlowing<HTMLTextAreaElement>();
     const removeNode = useDeleteNode(id, "note");
+    const onBoard = useLinkedTypes(id).has("kanban");
 
     const suggestions = useMemo(
         () => findDatesInText(`${title}\n${text}`).filter((f) => f.iso !== d.dueDate),
@@ -30,6 +32,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
 
     return (
         <>
+            <NodeHandles />
             <NodeResizer
                 isVisible={selected}
                 minWidth={200}
@@ -103,16 +106,18 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                         borderRadius: 6,
                         padding: "2px 5px",
                         marginBottom: 8,
-                        colorScheme: "light",
                     }}
                 />
 
-                <div style={{ marginBottom: 8 }}>
-                    <StatusBar
-                        value={isStatus(d.status) ? d.status : "todo"}
-                        onChange={(status) => updateNodeData(id, { status })}
-                    />
-                </div>
+                {/* Only shown once the note is linked to a kanban board */}
+                {onBoard && (
+                    <div style={{ marginBottom: 8 }}>
+                        <StatusBar
+                            value={isStatus(d.status) ? d.status : "todo"}
+                            onChange={(status) => updateNodeData(id, { status })}
+                        />
+                    </div>
+                )}
 
                 {suggestions.length > 0 && (
                     <div className="nodrag" style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}>

@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+    ConnectionMode,
+    ControlButton,
     Controls,
     MiniMap,
     ReactFlow,
@@ -10,10 +12,11 @@ import {
     useNodesState,
     useReactFlow,
     type Connection,
+    type OnBeforeDelete,
     type Edge,
     type Node,
 } from "@xyflow/react";
-import { CalendarDays, FileText, ListChecks, SquareKanban } from "lucide-react";
+import { CalendarDays, FileText, ListChecks, Lock, LockOpen, Maximize, Minus, Plus, SquareKanban } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./ui.css";
 import { MIGRATED_PREFIX } from "@/lib/storageKeys";
@@ -37,7 +40,11 @@ import GridBackground from "./gridBackground";
 import CommandPalette from "./commandPalette";
 import { NodeMenu, PaneMenu, isMac, minimapColor, useCanvasShortcuts, type AddOption } from "./contextMenu";
 import { FIT_ALL, useFlyTo } from "@/lib/useFlyTo";
-import { topZ } from "@/lib/layers";
+import { isLocked, setLocked, topZ } from "@/lib/layers";
+import { useHistory } from "@/lib/useHistory";
+import { blurIfEditingNode, useDragAnywhere } from "@/lib/useDragAnywhere";
+import { preConfirmed } from "@/lib/deleteConfirm";
+import { describeNode } from "@/lib/nodeText";
 import SettingsModal from "./ui/settingsModal";
 import AuthModal from "./ui/authModal";
 import { AuthProvider, useAuth } from "./auth";
@@ -50,6 +57,10 @@ const nodeTypes = {
     calendar: CalendarNode,
     kanban: KanbanNode,
 };
+
+// Must be a constant: a new object on every render would overwrite any
+// fitView() that's in progress (that broke "Zoom to node")
+const INITIAL_FIT = { maxZoom: 1, padding: "15%" } as const;
 
 const nodeOptions: AddOption[] = [
     { type: "checklist", label: "Checklist", icon: ListChecks, width: 250, height: 250 },
@@ -90,7 +101,28 @@ function CanvasInner({
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
-    const { screenToFlowPosition, fitView } = useReactFlow();
+    const { screenToFlowPosition, fitView, zoomIn, zoomOut } = useReactFlow();
+    const { confirm } = useDialogs();
+    const { undo, redo } = useHistory({ nodes, edges, setNodes, setEdges, ready: loaded });
+    useDragAnywhere();
+    const allLocked = nodes.length > 0 && nodes.every(isLocked);
+
+    // Every way of deleting nodes (Backspace, Delete, trash buttons, menus) asks first,
+    // unless it was already confirmed or the setting is off
+    const onBeforeDelete: OnBeforeDelete = useCallback(
+        async ({ nodes: doomed }) => {
+            if (doomed.length === 0 || !settings.confirmDelete) return true;
+            if (doomed.every((n) => preConfirmed.has(n.id))) return true;
+            const what = doomed.length === 1 ? `this ${describeNode(doomed[0]).kind.toLowerCase()}` : `${doomed.length} nodes`;
+            return confirm({
+                title: `Delete ${what}?`,
+                message: "You can bring it back with Ctrl+Z.",
+                confirmLabel: "Delete",
+                danger: true,
+            });
+        },
+        [confirm, settings.confirmDelete]
+    );
     const flyTo = useFlyTo();
     const [menu, setMenu] = useState<MenuState | null>(null);
     const closeMenu = useCallback(() => setMenu(null), []);
@@ -249,7 +281,10 @@ function CanvasInner({
                 defaultEdgeOptions={{ style: { stroke: "#6366f1", strokeWidth: 2 } }}
                 minZoom={0.1}
                 maxZoom={2}
-                fitViewOptions={{ maxZoom: 1, padding: "15%" }}
+                fitViewOptions={INITIAL_FIT}
+                connectionMode={ConnectionMode.Loose}
+                onBeforeDelete={onBeforeDelete}
+                onNodeDragStart={blurIfEditingNode}
                 elevateNodesOnSelect={false}
                 onNodeContextMenu={(e, node) => {
                     e.preventDefault();
@@ -268,7 +303,26 @@ function CanvasInner({
                 fitView
             >
                 {settings.background !== "none" && <GridBackground variant={settings.background} />}
-                <Controls fitViewOptions={FIT_ALL} />
+                {/* Our own buttons so zooming animates and "lock" uses the same lock as the right-click menu */}
+                <Controls showZoom={false} showFitView={false} showInteractive={false}>
+                    <ControlButton onClick={() => void zoomIn({ duration: 250 })} title="Zoom in" aria-label="Zoom in">
+                        <Plus size={14} />
+                    </ControlButton>
+                    <ControlButton onClick={() => void zoomOut({ duration: 250 })} title="Zoom out" aria-label="Zoom out">
+                        <Minus size={14} />
+                    </ControlButton>
+                    <ControlButton onClick={() => void fitView(FIT_ALL)} title="Fit everything (Shift+1)" aria-label="Fit everything">
+                        <Maximize size={14} />
+                    </ControlButton>
+                    <ControlButton
+                        onClick={() => setNodes((ns) => setLocked(ns, "all", !allLocked))}
+                        title={allLocked ? "Unlock all nodes" : "Lock all nodes"}
+                        aria-label={allLocked ? "Unlock all nodes" : "Lock all nodes"}
+                        className={allLocked ? "tt-control-on" : undefined}
+                    >
+                        {allLocked ? <Lock size={14} /> : <LockOpen size={14} />}
+                    </ControlButton>
+                </Controls>
                 {settings.showMinimap && (
                     <MiniMap
                         pannable
@@ -311,6 +365,10 @@ function CanvasInner({
                     onSwitchCanvas={onSwitchCanvas}
                     onNewCanvas={onNewCanvas}
                     onOpenSettings={onOpenSettings}
+                    onUndo={undo}
+                    onRedo={redo}
+                    allLocked={allLocked}
+                    onToggleLockAll={() => setNodes((ns) => setLocked(ns, "all", !allLocked))}
                     onClose={onClosePalette}
                 />
             )}

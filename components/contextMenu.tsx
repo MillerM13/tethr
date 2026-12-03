@@ -24,7 +24,7 @@ import {
     type LucideIcon,
 } from "lucide-react";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
-import { duplicateNodes, restack, type LayerMove } from "@/lib/layers";
+import { duplicateNodes, isLocked, restack, setLocked, type LayerMove } from "@/lib/layers";
 import { FIT_ALL } from "@/lib/useFlyTo";
 
 type SetNodes = Dispatch<SetStateAction<Node[]>>;
@@ -60,13 +60,6 @@ export function minimapColor(node: Node) {
 export const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 export const keys = (shift: boolean, key: string) =>
     isMac ? `⌘${shift ? "⇧" : ""}${key}` : `Ctrl+${shift ? "Shift+" : ""}${key}`;
-
-function toggleClass(cls: string | undefined, name: string, on: boolean) {
-    const set = new Set((cls ?? "").split(/\s+/).filter(Boolean));
-    if (on) set.add(name);
-    else set.delete(name);
-    return set.size ? [...set].join(" ") : undefined;
-}
 
 // Keyboard shortcuts for arranging and navigating
 export function useCanvasShortcuts(setNodes: SetNodes) {
@@ -184,7 +177,7 @@ export function NodeMenu({
     onFly: (id: string) => void;
 }) {
     const removeNode = useDeleteNode(node.id, node.type === "kanban" ? "kanban board" : (node.type ?? "node"));
-    const locked = node.draggable === false;
+    const locked = isLocked(node);
     const current = accentOf(node);
 
     const run = (fn: () => void) => () => {
@@ -193,20 +186,7 @@ export function NodeMenu({
     };
     const layer = (move: LayerMove) => run(() => setNodes((ns) => restack(ns, [node.id], move)));
 
-    const toggleLock = run(() =>
-        setNodes((ns) =>
-            ns.map((n) =>
-                n.id !== node.id
-                    ? n
-                    : {
-                          ...n,
-                          draggable: locked ? undefined : false,
-                          deletable: locked ? undefined : false,
-                          className: toggleClass(n.className, "tt-locked", !locked),
-                      }
-            )
-        )
-    );
+    const toggleLock = run(() => setNodes((ns) => setLocked(ns, [node.id], !locked)));
 
     const setColor = (value?: string) =>
         setNodes((ns) =>

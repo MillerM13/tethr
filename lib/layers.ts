@@ -78,3 +78,27 @@ export function duplicateNodes(nodes: Node[], ids: string[]): Node[] {
         }));
     return [...nodes.map((n) => (n.selected ? { ...n, selected: false } : n)), ...copies];
 }
+
+function toggleClass(cls: string | undefined, name: string, on: boolean) {
+    const set = new Set((cls ?? "").split(/\s+/).filter(Boolean));
+    if (on) set.add(name);
+    else set.delete(name);
+    return set.size ? [...set].join(" ") : undefined;
+}
+
+export const isLocked = (n: Node) => n.draggable === false;
+
+// Locked nodes can't be dragged or deleted, and show a lock badge
+export function setLocked(nodes: Node[], ids: string[] | "all", locked: boolean): Node[] {
+    const picked = ids === "all" ? null : new Set(ids);
+    return nodes.map((n) =>
+        picked && !picked.has(n.id)
+            ? n
+            : {
+                  ...n,
+                  draggable: locked ? false : undefined,
+                  deletable: locked ? false : undefined,
+                  className: toggleClass(n.className, "tt-locked", locked),
+              }
+    );
+}

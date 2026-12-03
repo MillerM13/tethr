@@ -4,6 +4,9 @@ import { useReactFlow } from "@xyflow/react";
 import {
     Check,
     CornerDownLeft,
+    Lock,
+    Redo2,
+    Undo2,
     LayoutGrid,
     Map as MapIcon,
     Maximize,
@@ -39,6 +42,10 @@ type Props = {
     onSwitchCanvas: (id: string) => void;
     onNewCanvas: () => void;
     onOpenSettings: () => void;
+    onUndo: () => void;
+    onRedo: () => void;
+    allLocked: boolean;
+    onToggleLockAll: () => void;
     onClose: () => void;
 };
 
@@ -70,6 +77,10 @@ export default function CommandPalette({
     onSwitchCanvas,
     onNewCanvas,
     onOpenSettings,
+    onUndo,
+    onRedo,
+    allLocked,
+    onToggleLockAll,
     onClose,
 }: Props) {
     const { getNodes, fitView } = useReactFlow();
@@ -164,6 +175,9 @@ export default function CommandPalette({
                 checked: settings.background === b,
                 run: () => update("background", b),
             })),
+            { id: "undo", label: "Undo", sub: "Ctrl+Z", icon: <Undo2 size={16} />, run: onUndo },
+            { id: "redo", label: "Redo", sub: "Ctrl+Shift+Z", icon: <Redo2 size={16} />, run: onRedo },
+            { id: "lock-all", label: allLocked ? "Unlock all nodes" : "Lock all nodes", icon: <Lock size={16} />, run: onToggleLockAll },
             { id: "settings", label: "Open settings", icon: <SettingsIcon size={16} />, run: onOpenSettings },
         ];
         for (const v of view) {
@@ -176,7 +190,7 @@ export default function CommandPalette({
             const items = list.filter((c) => c.group === g).sort((a, b) => b.rank - a.rank);
             return !query.trim() && g === "Jump to" ? items.slice(0, 6) : items;
         });
-    }, [query, options, canvases, activeId, settings, getNodes, fitView, update, onAdd, onFly, onSwitchCanvas, onNewCanvas, onOpenSettings]);
+    }, [query, options, canvases, activeId, settings, getNodes, fitView, update, onAdd, onFly, onSwitchCanvas, onNewCanvas, onOpenSettings, onUndo, onRedo, allLocked, onToggleLockAll]);
 
     const current = Math.min(active, Math.max(commands.length - 1, 0));
 

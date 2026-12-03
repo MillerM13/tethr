@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 import {useOverFlowing} from "@/lib/useOverFlowing"; // CHANGED: added useReactFlow
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, itemStatus, type Status } from "./status";
+import { NodeHandles, useLinkedTypes } from "./links";
 
 type Item = { id: string; text: string; done: boolean; status?: Status };
 
@@ -20,15 +21,33 @@ function autoGrow(el: HTMLTextAreaElement) {
     el.style.height = el.scrollHeight + "px";
 }
 
+// Title and description are single-line fields that wrap, so Enter (and pasted line breaks) never add new lines
+const oneLine = (v: string) => v.replace(/[\r\n]+/g, " ");
+
 export default function ChecklistNode({ id, data, selected }: NodeProps) { // CHANGED: added id, data
     // CHANGED: title, description, and items now come from node data instead of useState
-    const { updateNodeData, deleteElements } = useReactFlow();
+    const { updateNodeData } = useReactFlow();
     const d = data as ChecklistData;
     const title = d.title ?? "Checklist";
     const description = d.description ?? "";
     const items = d.items ?? [];
     const [itemsRef, itemsOverflowing] = useOverFlowing<HTMLDivElement>();
-    const removeNode = useDeleteNode(id, "checklist")
+    const removeNode = useDeleteNode(id, "checklist");
+    const descriptionRef = useRef<HTMLTextAreaElement | null>(null);
+    // Status buttons only matter once this checklist is linked to a kanban board
+    const onBoard = useLinkedTypes(id).has("kanban");
+
+    function onTitleKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        descriptionRef.current?.focus(); // Enter in the title moves on to the description
+    }
+
+    function onDescriptionKey(e: KeyboardEvent<HTMLTextAreaElement>) {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        e.currentTarget.blur();
+    }
 
     const [text, setText] = useState(""); // stays local
 
@@ -59,6 +78,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
 
     return (
         <>
+            <NodeHandles />
             <NodeResizer
                 isVisible={selected}
                 minWidth={200}
@@ -82,16 +102,17 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                     fontFamily: "var(--tt-font)",
                 }}
             >
-                {/* Header */}
-                <div style={{ marginBottom: 8 }}>
+                {/* Header (capped so a very long title can't push the list out of the node) */}
+                <div style={{ marginBottom: 8, flexShrink: 0, maxHeight: "45%", overflow: "hidden" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
         <textarea
             className="nodrag"
             rows={1}
             value={title}
             ref={(el) => { if (el) autoGrow(el); }}
+            onKeyDown={onTitleKey}
             onChange={(e) => {
-                updateNodeData(id, { title: e.target.value }); // CHANGED: was setTitle
+                updateNodeData(id, { title: oneLine(e.target.value) });
                 autoGrow(e.target);
             }}
             placeholder="Title"
@@ -139,9 +160,13 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                         className="nodrag"
                         rows={1}
                         value={description}
-                        ref={(el) => { if (el) autoGrow(el); }}
+                        ref={(el) => {
+                            descriptionRef.current = el;
+                            if (el) autoGrow(el);
+                        }}
+                        onKeyDown={onDescriptionKey}
                         onChange={(e) => {
-                            updateNodeData(id, { description: e.target.value }); // CHANGED: was setDescription
+                            updateNodeData(id, { description: oneLine(e.target.value) });
                             autoGrow(e.target);
                         }}
                         placeholder="Add a description..."
@@ -180,7 +205,6 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                         borderRadius: 6,
                         padding: "2px 5px",
                         marginBottom: 6,
-                        colorScheme: "light",
                     }}
                 />
 
@@ -190,6 +214,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                     className={itemsOverflowing ? "nowheel" : undefined}
                     style={{
                         flex: 1,
+                        minHeight: 0,
                         overflowY: "auto",
                         scrollbarWidth: "thin",
                         scrollbarColor: "var(--n-scroll) transparent",
@@ -252,16 +277,18 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                                 ✕
                             </button>
                         </div>
-                        <div style={{ marginLeft: 24, marginTop: 4 }}>
-                            <StatusBar compact value={status} onChange={(s) => setStatus(item.id, s)} />
-                        </div>
+                        {onBoard && (
+                            <div style={{ marginLeft: 24, marginTop: 4 }}>
+                                <StatusBar compact value={status} onChange={(s) => setStatus(item.id, s)} />
+                            </div>
+                        )}
                         </div>
                         );
                     })}
                 </div>
 
                 {/* Add row */}
-                <div style={{ display: "flex", gap: 6 }}>
+                <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
                     <input
                         className="nodrag"
                         placeholder="Add an item..."

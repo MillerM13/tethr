@@ -3,6 +3,7 @@ import { useCallback } from "react";
 import { useReactFlow } from "@xyflow/react";
 import { useDialogs } from "./dialogs"
 import { useSettings } from "../settings";
+import { preConfirmed } from "@/lib/deleteConfirm";
 
 export function useDeleteNode(id: string, noun: string) {
     const { deleteElements } = useReactFlow();
@@ -19,6 +20,8 @@ export function useDeleteNode(id: string, noun: string) {
             });
             if (!ok) return;
         }
+        preConfirmed.add(id);
         await deleteElements({ nodes: [{ id }] });
+        preConfirmed.delete(id);
     }, [confirm, deleteElements, id, noun, settings.confirmDelete]);
 }
