@@ -43,6 +43,8 @@ import { isLocked, setLocked, topZ } from "@/lib/layers";
 import { useHistory } from "@/lib/useHistory";
 import { useSmartWheel } from "@/lib/useSmartWheel";
 import { ZoomPercent, ZoomWatcher } from "./canvasZoom";
+import { PresentPanel, Presenter } from "./presentation";
+import { loadPresentOptions, type PresentOptions } from "@/lib/presentation";
 import { onNodeDragStarted, useDragAnywhere } from "@/lib/useDragAnywhere";
 import { isValidLink, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
@@ -82,6 +84,9 @@ type CanvasInnerProps = {
     onSwitchCanvas: (id: string) => void;
     onNewCanvas: () => void;
     onOpenSettings: () => void;
+    presentPanelOpen: boolean;
+    onOpenPresentPanel: () => void;
+    onClosePresentPanel: () => void;
 };
 
 type MenuState = { kind: "node"; id: string; x: number; y: number } | { kind: "pane"; x: number; y: number };
@@ -97,16 +102,41 @@ function CanvasInner({
                          onSwitchCanvas,
                          onNewCanvas,
                          onOpenSettings,
+                         presentPanelOpen,
+                         onOpenPresentPanel,
+                         onClosePresentPanel,
                      }: CanvasInnerProps) {
     const { settings } = useSettings();
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
-    const { screenToFlowPosition, fitView, zoomIn, zoomOut, getNode } = useReactFlow();
+    const { screenToFlowPosition, fitView, zoomIn, zoomOut, getNode, getNodes } = useReactFlow();
     const { confirm } = useDialogs();
     const { undo, redo } = useHistory({ nodes, edges, setNodes, setEdges, ready: loaded });
     useDragAnywhere();
+    const [presenting, setPresenting] = useState<PresentOptions | null>(null);
+    const startPresenting = useCallback(
+        (options: PresentOptions) => {
+            onClosePresentPanel();
+            setMenu(null);
+            setPresenting(options);
+        },
+        [onClosePresentPanel]
+    );
+
+    // P starts presenting (when you're not typing somewhere)
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (presenting || e.ctrlKey || e.metaKey || e.altKey || e.key.toLowerCase() !== "p") return;
+            if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+            if (getNodes().length === 0) return;
+            e.preventDefault();
+            startPresenting(loadPresentOptions());
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [presenting, startPresenting, getNodes]);
     const flowRef = useRef<HTMLDivElement>(null);
     useSmartWheel(flowRef, settings.wheel);
     const allLocked = nodes.length > 0 && nodes.every(isLocked);
@@ -383,8 +413,22 @@ function CanvasInner({
                     onRedo={redo}
                     allLocked={allLocked}
                     onToggleLockAll={() => setNodes((ns) => setLocked(ns, "all", !allLocked))}
+                    onPresent={() => startPresenting(loadPresentOptions())}
+                    onArrangePresentation={onOpenPresentPanel}
                     onClose={onClosePalette}
                 />
+            )}
+            {presentPanelOpen && !presenting && (
+                <PresentPanel
+                    nodes={nodes}
+                    setNodes={setNodes}
+                    onFly={(id) => void flyTo(id)}
+                    onStart={startPresenting}
+                    onClose={onClosePresentPanel}
+                />
+            )}
+            {presenting && (
+                <Presenter nodes={nodes} setNodes={setNodes} options={presenting} onExit={() => setPresenting(null)} />
             )}
         </div>
     );
@@ -402,6 +446,7 @@ function CanvasApp() {
     const [settingsOpen, setSettingsOpen] = useState(false);
     const [authOpen, setAuthOpen] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
+    const [presentPanelOpen, setPresentPanelOpen] = useState(false);
 
     // Ctrl+K / Cmd+K opens the command palette from anywhere, even while typing in a node
     useEffect(() => {
@@ -555,6 +600,7 @@ function CanvasApp() {
                 onDelete={deleteCanvas}
                 onOpenSettings={() => setSettingsOpen(true)}
                 onSearch={() => setPaletteOpen(true)}
+                onPresent={() => setPresentPanelOpen((open) => !open)}
                 onSignIn={() => setAuthOpen(true)}
                 onSignOut={async () => {
                     await signOut();
@@ -591,6 +637,9 @@ function CanvasApp() {
                         onSwitchCanvas={switchTo}
                         onNewCanvas={newCanvas}
                         onOpenSettings={() => setSettingsOpen(true)}
+                        presentPanelOpen={presentPanelOpen}
+                        onOpenPresentPanel={() => setPresentPanelOpen(true)}
+                        onClosePresentPanel={() => setPresentPanelOpen(false)}
                     />
                 </ReactFlowProvider>
             ) : (

@@ -2,6 +2,21 @@ import type { Node } from "@xyflow/react";
 
 export type LayerMove = "front" | "forward" | "backward" | "back";
 
+// Nodes in reading order: top to bottom in rows, left to right within a row
+export function readingOrder(nodes: Node[]) {
+    const center = (n: Node) => ({
+        x: n.position.x + (n.measured?.width ?? 0) / 2,
+        y: n.position.y + (n.measured?.height ?? 0) / 2,
+    });
+    return [...nodes].sort((a, b) => {
+        const ca = center(a);
+        const cb = center(b);
+        const rowA = Math.floor(ca.y / 300);
+        const rowB = Math.floor(cb.y / 300);
+        return rowA - rowB || ca.x - cb.x;
+    });
+}
+
 // Highest zIndex on the canvas (new nodes go one above this)
 export function topZ(nodes: Node[]) {
     return nodes.reduce((max, n) => Math.max(max, n.zIndex ?? 0), 0);

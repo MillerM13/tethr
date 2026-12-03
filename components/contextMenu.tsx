@@ -24,7 +24,7 @@ import {
     type LucideIcon,
 } from "lucide-react";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
-import { duplicateNodes, isLocked, restack, setLocked, type LayerMove } from "@/lib/layers";
+import { duplicateNodes, isLocked, readingOrder, restack, setLocked, type LayerMove } from "@/lib/layers";
 import { FIT_ALL } from "@/lib/useFlyTo";
 
 type SetNodes = Dispatch<SetStateAction<Node[]>>;
@@ -62,27 +62,13 @@ export const keys = (shift: boolean, key: string) =>
     isMac ? `⌘${shift ? "⇧" : ""}${key}` : `Ctrl+${shift ? "Shift+" : ""}${key}`;
 
 // Keyboard shortcuts for arranging and navigating
-// Nodes in reading order: top to bottom in rows, left to right within a row
-function readingOrder(nodes: Node[]) {
-    const center = (n: Node) => ({
-        x: n.position.x + (n.measured?.width ?? 0) / 2,
-        y: n.position.y + (n.measured?.height ?? 0) / 2,
-    });
-    return [...nodes].sort((a, b) => {
-        const ca = center(a);
-        const cb = center(b);
-        const rowA = Math.floor(ca.y / 300);
-        const rowB = Math.floor(cb.y / 300);
-        return rowA - rowB || ca.x - cb.x;
-    });
-}
-
 export function useCanvasShortcuts(setNodes: SetNodes, onFly: (id: string) => void) {
     const { fitView, getNodes, zoomIn, zoomOut, zoomTo } = useReactFlow();
     useEffect(() => {
         function onKey(e: KeyboardEvent) {
             const target = e.target as HTMLElement | null;
             if (target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+            if (document.documentElement.classList.contains("tt-presenting")) return; // presenting has its own keys
             const mod = e.ctrlKey || e.metaKey;
             const selected = getNodes().filter((n) => n.selected);
             const ids = selected.map((n) => n.id);

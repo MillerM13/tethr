@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Check, ChevronDown, LogOut, Pencil, Plus, Search, Settings, Trash2 } from "lucide-react";
+import { Check, ChevronDown, LogOut, Pencil, Play, Plus, Search, Settings, Trash2 } from "lucide-react";
 import { isMac } from "./contextMenu";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -17,6 +17,7 @@ type TopBarProps = {
     onDelete: () => void;
     onOpenSettings: () => void;
     onSearch: () => void;
+    onPresent: () => void;
     onSignIn: () => void;
     onSignOut: () => void;
     saveStatus: SaveStatus;
@@ -53,6 +54,7 @@ export default function TopBar({
                                    onDelete,
                                    onOpenSettings,
                                    onSearch,
+                                   onPresent,
                                    onSignIn,
                                    onSignOut,
                                    saveStatus,
@@ -124,6 +126,11 @@ export default function TopBar({
             </div>
 
             <div style={{ flex: 1 }} />
+
+            <button className="tt-present-btn" onClick={onPresent} title="Present this canvas (P)">
+                <Play size={14} />
+                <span>Present</span>
+            </button>
 
             <button className="tt-search" onClick={onSearch} title="Search and commands">
                 <Search size={15} />

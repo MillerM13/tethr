@@ -684,3 +684,123 @@ kbd {
     border-radius: 6px; transition: color 120ms ease, background 120ms ease;
 }
 .tt-node-trash:hover { color: var(--ui-danger) !important; background: color-mix(in srgb, var(--ui-danger) 12%, transparent) !important; }
+
+/* ---------- Presentation ---------- */
+.tt-present-btn {
+    display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+    font: inherit; font-size: 13px; font-weight: 600; color: var(--ui-accent);
+    background: var(--ui-accent-soft); border: 1px solid transparent; border-radius: 10px; cursor: pointer;
+    transition: background 120ms, border-color 120ms, transform 120ms;
+}
+.tt-present-btn:hover { border-color: var(--ui-accent); }
+.tt-present-btn:active { transform: scale(0.97); }
+@media (max-width: 640px) { .tt-present-btn span { display: none; } }
+
+/* Order panel */
+.tt-present-panel {
+    position: fixed; top: 76px; right: 12px; bottom: 16px; z-index: 30; width: 320px;
+    display: flex; flex-direction: column; gap: 10px; padding: 16px; box-sizing: border-box;
+    color: var(--ui-text); background: var(--ui-glass); backdrop-filter: blur(16px) saturate(1.3);
+    border: 1px solid var(--ui-border); border-radius: 16px; box-shadow: var(--ui-shadow);
+    font-family: var(--tt-font);
+    animation: tt-panel-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes tt-panel-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+.tt-present-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.tt-present-title { font-size: 16px; font-weight: 700; }
+.tt-present-sub { margin-top: 2px; font-size: 12px; color: var(--ui-dim); }
+.tt-present-options { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: 12px; background: var(--ui-bg-subtle); border: 1px solid var(--ui-border); }
+.tt-present-option { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.tt-present-section {
+    display: flex; align-items: center; justify-content: space-between; margin-top: 4px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ui-dim);
+}
+.tt-present-section .tt-link { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.tt-present-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; overflow-y: auto; min-height: 0; }
+.tt-present-list:not(.skipped) { flex: 1; }
+.tt-present-list.skipped { max-height: 30%; opacity: 0.8; }
+.tt-present-row {
+    position: relative; display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 2px;
+    background: var(--ui-bg); border: 1px solid var(--ui-border); border-radius: 10px;
+    transition: opacity 120ms, box-shadow 120ms, transform 120ms;
+}
+.tt-present-row:hover { box-shadow: var(--ui-shadow-sm); }
+.tt-present-row.dragging { opacity: 0.4; }
+.tt-present-row.drop-before::before, .tt-present-row.drop-after::after {
+    content: ""; position: absolute; left: 6px; right: 6px; height: 3px; border-radius: 3px; background: var(--ui-accent);
+}
+.tt-present-row.drop-before::before { top: -4px; }
+.tt-present-row.drop-after::after { bottom: -4px; }
+.tt-present-grip { flex-shrink: 0; color: var(--ui-dim); cursor: grab; }
+.tt-present-num {
+    flex-shrink: 0; min-width: 20px; height: 20px; border-radius: 6px;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 11px; font-weight: 700; color: var(--ui-accent); background: var(--ui-accent-soft);
+}
+.tt-present-main {
+    display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; padding: 2px 4px;
+    font: inherit; text-align: left; color: inherit; background: none; border: 0; border-radius: 8px; cursor: pointer;
+}
+.tt-present-main:hover { background: var(--ui-bg-hover); }
+.tt-present-text { display: flex; flex-direction: column; min-width: 0; }
+.tt-present-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-present-kind { font-size: 11px; color: var(--ui-dim); }
+.tt-present-eye { width: 28px; height: 28px; flex-shrink: 0; }
+.tt-present-fixed, .tt-present-empty {
+    padding: 8px 10px; font-size: 12px; color: var(--ui-dim);
+    border: 1px dashed var(--ui-border); border-radius: 10px; text-align: center;
+}
+.tt-present-start { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; font-size: 14px; }
+.tt-present-start kbd { color: #fff; background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.3); }
+
+/* While presenting: hide the app, keep only the canvas */
+:root.tt-presenting .tt-topbar,
+:root.tt-presenting .tt-dock,
+:root.tt-presenting .react-flow__minimap,
+:root.tt-presenting .react-flow__controls,
+:root.tt-presenting .react-flow__attribution,
+:root.tt-presenting .tt-ctx,
+:root.tt-presenting .tt-handle,
+:root.tt-presenting .react-flow__resize-control { opacity: 0; pointer-events: none; }
+.tt-topbar, .tt-dock, .react-flow__minimap, .react-flow__controls { transition: opacity 300ms ease; }
+:root.tt-presenting .react-flow__node { transition: opacity 450ms ease, filter 450ms ease, scale 150ms ease; }
+:root.tt-presenting .react-flow__edge { transition: opacity 450ms ease; }
+
+.tt-present-progress {
+    position: fixed; top: 0; left: 0; z-index: 50; height: 3px;
+    background: linear-gradient(90deg, var(--ui-accent), color-mix(in srgb, var(--ui-accent) 60%, #fff));
+    transition: width 500ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.tt-present-caption {
+    position: fixed; left: 28px; bottom: 28px; z-index: 50;
+    display: flex; flex-direction: column; gap: 2px; padding: 10px 16px;
+    color: var(--ui-text); background: var(--ui-glass); backdrop-filter: blur(12px);
+    border: 1px solid var(--ui-border); border-radius: 14px; box-shadow: var(--ui-shadow-sm);
+    font-family: var(--tt-font);
+    animation: tt-caption-in 500ms cubic-bezier(0.2, 0.9, 0.3, 1) 350ms both;
+    transition: opacity 400ms ease;
+}
+.tt-present-caption.quiet { opacity: 0.55; }
+@keyframes tt-caption-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.tt-present-caption-kind { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ui-accent); }
+.tt-present-caption-title { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.tt-present-controls {
+    position: fixed; left: 50%; bottom: 24px; z-index: 50; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 4px; padding: 6px;
+    color: var(--ui-text); background: var(--ui-glass); backdrop-filter: blur(12px);
+    border: 1px solid var(--ui-border); border-radius: 999px; box-shadow: var(--ui-shadow-sm);
+    font-family: var(--tt-font);
+    transition: opacity 300ms ease, transform 300ms ease;
+}
+.tt-present-controls.hidden { opacity: 0; transform: translate(-50%, 8px); pointer-events: none; }
+.tt-present-controls button {
+    display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px;
+    color: inherit; background: none; border: 0; border-radius: 999px; cursor: pointer;
+}
+.tt-present-controls button:hover:not(:disabled) { background: var(--ui-bg-hover); }
+.tt-present-controls button:disabled { opacity: 0.35; cursor: default; }
+.tt-present-count { min-width: 74px; text-align: center; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tt-present-divider { width: 1px; height: 20px; margin: 0 2px; background: var(--ui-border); }
+@media (prefers-reduced-motion: reduce) {
+    .tt-present-panel, .tt-present-caption { animation: none; }
+}
