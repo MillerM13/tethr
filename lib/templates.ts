@@ -1,0 +1,163 @@
+import type { Edge, Node } from "@xyflow/react";
+import { addDays, toISO } from "./dates";
+import type { CanvasData } from "./store";
+
+// Ready-made canvases. Each one is built fresh when you pick it, so every node
+// gets new ids and due dates are counted from today (a template never goes stale).
+
+export type Template = {
+    id: string;
+    name: string;
+    emoji: string;
+    description: string;
+    build: () => CanvasData;
+};
+
+const SIZE = {
+    checklist: { width: 250, height: 250 },
+    note: { width: 250, height: 250 },
+    calendar: { width: 360, height: 400 },
+    kanban: { width: 560, height: 380 },
+};
+
+type Kind = keyof typeof SIZE;
+type Status = "todo" | "in-progress" | "done";
+
+const newId = () => crypto.randomUUID();
+const due = (days: number) => toISO(addDays(new Date(), days));
+const item = (text: string, status: Status = "todo") => ({ id: newId(), text, status, done: status === "done" });
+
+// A tiny builder so each template reads like a list of what's on the canvas
+function canvas() {
+    const nodes: Node[] = [];
+    const edges: Edge[] = [];
+    const add = (type: Kind, x: number, y: number, data: Record<string, unknown> = {}, size?: { width: number; height: number }) => {
+        const id = newId();
+        nodes.push({ id, type, position: { x, y }, data, style: { ...(size ?? SIZE[type]) }, zIndex: nodes.length + 1 });
+        return id;
+    };
+    // Checklists and notes link into a board on its facing side
+    const link = (itemId: string, boardId: string) => {
+        const from = nodes.find((n) => n.id === itemId)!;
+        const to = nodes.find((n) => n.id === boardId)!;
+        const leftOfBoard = from.position.x < to.position.x;
+        edges.push({
+            id: `e-${itemId}-${boardId}`,
+            source: itemId,
+            target: boardId,
+            sourceHandle: leftOfBoard ? "r" : "l",
+            targetHandle: leftOfBoard ? "l" : "r",
+        });
+    };
+    return { add, link, done: (): CanvasData => ({ nodes, edges }) };
+}
+
+export const TEMPLATES: Template[] = [
+    {
+        id: "present",
+        name: "Present tethr",
+        emoji: "🎤",
+        description: "A ready-made walkthrough of the app with the slide order already set. Press P to present it.",
+        build: () => {
+            const c = canvas();
+            c.add("note", 0, 0, {
+                title: "Welcome to tethr",
+                text: "One canvas for checklists, notes, calendars and boards.\nSimple when you need a quick list, powerful when you need a whole project.",
+                presentOrder: 0,
+            }, { width: 300, height: 220 });
+            c.add("checklist", 340, 0, {
+                title: "What you can do",
+                items: [item("Drop nodes anywhere"), item("Link them to a board"), item("Zoom out for the big picture"), item("Present right from the canvas")],
+                presentOrder: 1,
+            }, { width: 280, height: 260 });
+            const build = c.add("checklist", 0, 300, {
+                title: "Building tethr",
+                description: "Our progress this semester",
+                items: [
+                    item("Canvas and nodes", "done"),
+                    item("Accounts and cloud saving", "done"),
+                    item("Polish and presentation mode", "in-progress"),
+                    item("AI and live collaboration"),
+                ],
+                presentOrder: 2,
+            }, { width: 280, height: 320 });
+            const board = c.add("kanban", 340, 320, { title: "Project board", presentOrder: 3 });
+            c.link(build, board);
+            c.add("calendar", 960, 0, { presentOrder: 4 });
+            c.add("note", 960, 440, { title: "Class presentation", text: "Live demo of tethr", dueDate: due(1), presentOrder: 5 }, { width: 260, height: 160 });
+            c.add("note", 1360, 0, {
+                title: "How it's built",
+                text: "Next.js + React\nReact Flow for the canvas\nSupabase for accounts and saving\nVercel for hosting",
+                presentOrder: 6,
+            }, { width: 280, height: 220 });
+            c.add("note", 1360, 260, {
+                title: "What's next",
+                text: "Canvases inside canvases\nFrames to group nodes\nVersion history\nAI that builds canvases for you",
+                dueDate: due(9),
+                presentOrder: 7,
+            }, { width: 280, height: 240 });
+            return c.done();
+        },
+    },
+    {
+        id: "finals",
+        name: "Finals week",
+        emoji: "📚",
+        description: "Study plan and essay checklists linked to a board, plus a calendar and exam times.",
+        build: () => {
+            const c = canvas();
+            const study = c.add("checklist", 0, 0, {
+                title: "Study plan",
+                items: [item("Review chapters 8–10"), item("Make flashcards"), item("Take a practice exam")],
+                dueDate: due(3),
+            });
+            const essay = c.add("checklist", 0, 290, {
+                title: "Essay",
+                items: [item("Outline", "done"), item("First draft", "in-progress"), item("Edit and submit")],
+                dueDate: due(5),
+            });
+            const board = c.add("kanban", 300, 0, { title: "Finals board" });
+            c.link(study, board);
+            c.link(essay, board);
+            c.add("note", 300, 420, { title: "Exam times", text: "Biology: 9am, room 204\nHistory: 1pm, main hall", dueDate: due(2) }, { width: 260, height: 160 });
+            c.add("calendar", 900, 0);
+            return c.done();
+        },
+    },
+    {
+        id: "group",
+        name: "Group project",
+        emoji: "👥",
+        description: "Research, build, and present checklists all feeding one board, with meeting notes and a calendar.",
+        build: () => {
+            const c = canvas();
+            const lists = [
+                c.add("checklist", 0, 0, { title: "Research", items: [item("Pick a topic", "done"), item("Find 5 sources")], dueDate: due(2) }),
+                c.add("checklist", 0, 290, { title: "Build", items: [item("Split up the work"), item("First version")], dueDate: due(6) }),
+                c.add("checklist", 0, 580, { title: "Present", items: [item("Make slides"), item("Practice run")], dueDate: due(9) }),
+            ];
+            const board = c.add("kanban", 300, 170, { title: "Project board" });
+            lists.forEach((l) => c.link(l, board));
+            c.add("note", 900, 0, { title: "Meeting notes", text: "Who's doing what:\n- \n- \n- " });
+            c.add("note", 900, 290, { title: "Ideas", text: "" }, { width: 250, height: 200 });
+            c.add("calendar", 1180, 0);
+            return c.done();
+        },
+    },
+    {
+        id: "week",
+        name: "Weekly planner",
+        emoji: "🗓️",
+        description: "A checklist for each weekday, a goals note, and a calendar.",
+        build: () => {
+            const c = canvas();
+            const start = addDays(new Date(), (8 - new Date().getDay()) % 7 || 7); // next Monday
+            ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"].forEach((day, i) =>
+                c.add("checklist", i * 280, 0, { title: day, dueDate: toISO(addDays(start, i)) })
+            );
+            c.add("note", 0, 290, { title: "This week's goals", text: "1. \n2. \n3. " }, { width: 530, height: 220 });
+            c.add("calendar", 560, 290);
+            return c.done();
+        },
+    },
+];

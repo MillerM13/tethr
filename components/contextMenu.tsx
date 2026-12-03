@@ -19,6 +19,7 @@ import {
     LockOpen,
     Maximize,
     Search,
+    Sparkles,
     SendToBack,
     Trash2,
     type LucideIcon,
@@ -276,6 +277,7 @@ export function PaneMenu({
     options,
     onAdd,
     onFitAll,
+    onTidy,
     onSearch,
     onClose,
 }: {
@@ -284,6 +286,7 @@ export function PaneMenu({
     options: AddOption[];
     onAdd: (option: AddOption) => void;
     onFitAll: () => void;
+    onTidy: () => void;
     onSearch: () => void;
     onClose: () => void;
 }) {
@@ -296,9 +299,11 @@ export function PaneMenu({
             <div className="tt-ctx-label">Add here</div>
             {options.map((o) => {
                 const Icon = o.icon;
-                return <Item key={o.type} icon={<Icon size={15} />} label={o.label} onClick={run(() => onAdd(o))} />;
+                const hint = o.type === "note" ? "N" : o.type === "checklist" ? "C" : undefined;
+                return <Item key={o.type} icon={<Icon size={15} />} label={o.label} hint={hint} onClick={run(() => onAdd(o))} />;
             })}
             <div className="tt-ctx-sep" />
+            <Item icon={<Sparkles size={15} />} label="Tidy up" hint="Shift+T" onClick={run(onTidy)} />
             <Item icon={<Maximize size={15} />} label="Fit everything" hint="Shift+1" onClick={run(onFitAll)} />
             <Item icon={<Search size={15} />} label="Search" hint={keys(false, "K")} onClick={run(onSearch)} />
         </MenuShell>

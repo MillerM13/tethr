@@ -15,8 +15,10 @@ import {
     Monitor,
     Moon,
     Plus,
+    LayoutTemplate,
     Search,
     Settings as SettingsIcon,
+    Sparkles,
     Sun,
 } from "lucide-react";
 import { useSettings, type Settings } from "./settings";
@@ -50,6 +52,8 @@ type Props = {
     onToggleLockAll: () => void;
     onPresent: () => void;
     onArrangePresentation: () => void;
+    onTidy: () => void;
+    onNewFromTemplate: () => void;
     onClose: () => void;
 };
 
@@ -87,6 +91,8 @@ export default function CommandPalette({
     onToggleLockAll,
     onPresent,
     onArrangePresentation,
+    onTidy,
+    onNewFromTemplate,
     onClose,
 }: Props) {
     const { getNodes, fitView } = useReactFlow();
@@ -146,6 +152,17 @@ export default function CommandPalette({
                 run: () => onSwitchCanvas(c.id),
             });
         }
+        const tplMatch = match(query, "New canvas from template", "create add start finals project planner present");
+        if (tplMatch.ok) {
+            list.push({
+                id: "canvas-template",
+                group: "Canvases",
+                label: "New canvas from template",
+                icon: <LayoutTemplate size={16} />,
+                rank: tplMatch.rank,
+                run: onNewFromTemplate,
+            });
+        }
         const newMatch = match(query, "New canvas", "create add");
         if (newMatch.ok) {
             list.push({
@@ -161,6 +178,7 @@ export default function CommandPalette({
         // View and settings
         const view: Omit<Command, "group" | "rank">[] = [
             { id: "fit", label: "Fit everything", sub: "Shift+1", icon: <Maximize size={16} />, run: () => void fitView(FIT_ALL) },
+            { id: "tidy", label: "Tidy up", sub: "Shift+T", icon: <Sparkles size={16} />, run: onTidy },
             ...(["light", "dark", "system"] as Settings["theme"][]).map((t) => ({
                 id: `theme-${t}`,
                 label: `Theme: ${t[0].toUpperCase()}${t.slice(1)}`,
@@ -198,7 +216,7 @@ export default function CommandPalette({
             const items = list.filter((c) => c.group === g).sort((a, b) => b.rank - a.rank);
             return !query.trim() && g === "Jump to" ? items.slice(0, 6) : items;
         });
-    }, [query, options, canvases, activeId, settings, getNodes, fitView, update, onAdd, onFly, onSwitchCanvas, onNewCanvas, onOpenSettings, onUndo, onRedo, allLocked, onToggleLockAll, onPresent, onArrangePresentation]);
+    }, [query, options, canvases, activeId, settings, getNodes, fitView, update, onAdd, onFly, onSwitchCanvas, onNewCanvas, onOpenSettings, onUndo, onRedo, allLocked, onToggleLockAll, onPresent, onArrangePresentation, onTidy, onNewFromTemplate]);
 
     const current = Math.min(active, Math.max(commands.length - 1, 0));
 

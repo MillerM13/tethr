@@ -45,6 +45,9 @@ import { useSmartWheel } from "@/lib/useSmartWheel";
 import { ZoomPercent, ZoomWatcher } from "./canvasZoom";
 import { PresentPanel, Presenter } from "./presentation";
 import { loadPresentOptions, type PresentOptions } from "@/lib/presentation";
+import { animatePositions, tidyLayout } from "@/lib/tidy";
+import TemplatePicker from "./ui/templatePicker";
+import type { Template } from "@/lib/templates";
 import { onNodeDragStarted, useDragAnywhere } from "@/lib/useDragAnywhere";
 import { isValidLink, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
@@ -87,6 +90,10 @@ type CanvasInnerProps = {
     presentPanelOpen: boolean;
     onOpenPresentPanel: () => void;
     onClosePresentPanel: () => void;
+    presenting: PresentOptions | null;
+    onStartPresenting: (options: PresentOptions) => void;
+    onStopPresenting: () => void;
+    onNewFromTemplate: () => void;
 };
 
 type MenuState = { kind: "node"; id: string; x: number; y: number } | { kind: "pane"; x: number; y: number };
@@ -105,24 +112,26 @@ function CanvasInner({
                          presentPanelOpen,
                          onOpenPresentPanel,
                          onClosePresentPanel,
+                         presenting,
+                         onStartPresenting,
+                         onStopPresenting,
+                         onNewFromTemplate,
                      }: CanvasInnerProps) {
     const { settings } = useSettings();
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
-    const { screenToFlowPosition, fitView, zoomIn, zoomOut, getNode, getNodes } = useReactFlow();
-    const { confirm } = useDialogs();
+    const { screenToFlowPosition, fitView, zoomIn, zoomOut, getNode, getNodes, getEdges } = useReactFlow();
+    const { confirm, toast } = useDialogs();
     const { undo, redo } = useHistory({ nodes, edges, setNodes, setEdges, ready: loaded });
     useDragAnywhere();
-    const [presenting, setPresenting] = useState<PresentOptions | null>(null);
     const startPresenting = useCallback(
         (options: PresentOptions) => {
-            onClosePresentPanel();
             setMenu(null);
-            setPresenting(options);
+            onStartPresenting(options);
         },
-        [onClosePresentPanel]
+        [onStartPresenting]
     );
 
     // P starts presenting (when you're not typing somewhere)
@@ -247,7 +256,7 @@ function CanvasInner({
     );
 
     // `at` is a canvas position to center the node on; defaults to the middle of the screen
-    function addNode({ type, width, height }: AddOption, at?: { x: number; y: number }) {
+    function addNode({ type, width, height }: AddOption, at?: { x: number; y: number }, data: Record<string, unknown> = {}) {
         const center =
             at ??
             screenToFlowPosition({
@@ -262,12 +271,121 @@ function CanvasInner({
             type,
             // Subtract half the size so the node's center lands on the view's center
             position: { x: center.x - width / 2 + offset, y: center.y - height / 2 + offset },
-            data: {},
+            data,
             style: { width, height },
         };
         // New nodes always land on top of anything you've rearranged
         setNodes((current) => [...current, { ...newNode, zIndex: topZ(current) + 1 }]);
+        return newNode.id;
     }
+
+    // ---- Quick capture: N / C at the mouse, or paste text straight onto the canvas ----
+    const pointer = useRef<{ x: number; y: number } | null>(null);
+    useEffect(() => {
+        const el = flowRef.current;
+        if (!el) return;
+        const move = (e: PointerEvent) => (pointer.current = { x: e.clientX, y: e.clientY });
+        const leave = () => (pointer.current = null);
+        el.addEventListener("pointermove", move);
+        el.addEventListener("pointerleave", leave);
+        return () => {
+            el.removeEventListener("pointermove", move);
+            el.removeEventListener("pointerleave", leave);
+        };
+    }, [loaded]);
+
+    function quickAdd(type: "note" | "checklist", data: Record<string, unknown> = {}, focus = true) {
+        const option = nodeOptions.find((o) => o.type === type)!;
+        const at = pointer.current ? screenToFlowPosition(pointer.current) : undefined;
+        const id = addNode(option, at, data);
+        if (focus) {
+            // Put the cursor in the new node's title, selected, so you can just start typing
+            setTimeout(() => {
+                const field = document.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+                    `.react-flow__node[data-id="${CSS.escape(id)}"] .tt-node-body :is(input:not([type]), textarea)`
+                );
+                field?.focus();
+                field?.select();
+            }, 80);
+        }
+        return id;
+    }
+    const quickAddRef = useRef(quickAdd);
+    useEffect(() => {
+        quickAddRef.current = quickAdd;
+    });
+
+    useEffect(() => {
+        const busy = (t: EventTarget | null) =>
+            !!(t as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']") ||
+            document.documentElement.classList.contains("tt-presenting");
+        const onKey = (e: KeyboardEvent) => {
+            if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || busy(e.target)) return;
+            const k = e.key.toLowerCase();
+            if (k !== "n" && k !== "c") return;
+            e.preventDefault();
+            quickAddRef.current(k === "n" ? "note" : "checklist");
+        };
+        const onPaste = (e: ClipboardEvent) => {
+            if (busy(e.target)) return;
+            const text = e.clipboardData?.getData("text/plain")?.trim();
+            if (!text) return;
+            e.preventDefault();
+            const lines = text.split(/\r?\n/);
+            let title = lines[0].slice(0, 80);
+            let body = lines.slice(1).join("\n").trim();
+            if (/^https?:\/\/\S+$/.test(text)) {
+                try {
+                    title = new URL(text).hostname.replace(/^www\./, "");
+                } catch {}
+                body = text;
+            } else if (lines[0].length > 80) {
+                title = "Pasted text";
+                body = text;
+            }
+            quickAddRef.current("note", { title, text: body }, false);
+            toast("Pasted as a note");
+        };
+        window.addEventListener("keydown", onKey);
+        window.addEventListener("paste", onPaste);
+        return () => {
+            window.removeEventListener("keydown", onKey);
+            window.removeEventListener("paste", onPaste);
+        };
+    }, [toast]);
+
+    // ---- Tidy up: arrange nodes neatly, boards next to their linked lists ----
+    const tidy = useCallback(async () => {
+        const all = getNodes();
+        const selected = all.filter((n) => n.selected).map((n) => n.id);
+        const ids = selected.length >= 2 ? new Set(selected) : undefined;
+        const targets = tidyLayout(all, getEdges(), ids);
+        if (targets.size === 0) return;
+        setMenu(null);
+        await animatePositions(setNodes, getNodes, targets);
+        await fitView(ids ? { ...FIT_ALL, nodes: [...targets.keys()].map((id) => ({ id })) } : FIT_ALL);
+    }, [getNodes, getEdges, setNodes, fitView]);
+
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (!e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.code !== "KeyT") return;
+            if ((e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+            if (document.documentElement.classList.contains("tt-presenting")) return;
+            e.preventDefault();
+            void tidy();
+        };
+        window.addEventListener("keydown", onKey);
+        return () => window.removeEventListener("keydown", onKey);
+    }, [tidy]);
+
+    // Nodes pop in one after another when a canvas opens
+    useEffect(() => {
+        const el = flowRef.current;
+        if (!loaded || !el) return;
+        el.classList.add("tt-entering");
+        const t = setTimeout(() => el.classList.remove("tt-entering"), 1400);
+        return () => clearTimeout(t);
+    }, [loaded]);
 
     if (loadError) {
         return (
@@ -395,6 +513,7 @@ function CanvasInner({
                     options={nodeOptions}
                     onAdd={(o) => addNode(o, screenToFlowPosition({ x: menu.x, y: menu.y }))}
                     onFitAll={() => void fitView(FIT_ALL)}
+                    onTidy={() => void tidy()}
                     onSearch={onOpenPalette}
                     onClose={closeMenu}
                 />
@@ -415,6 +534,8 @@ function CanvasInner({
                     onToggleLockAll={() => setNodes((ns) => setLocked(ns, "all", !allLocked))}
                     onPresent={() => startPresenting(loadPresentOptions())}
                     onArrangePresentation={onOpenPresentPanel}
+                    onTidy={() => void tidy()}
+                    onNewFromTemplate={onNewFromTemplate}
                     onClose={onClosePalette}
                 />
             )}
@@ -428,7 +549,7 @@ function CanvasInner({
                 />
             )}
             {presenting && (
-                <Presenter nodes={nodes} setNodes={setNodes} options={presenting} onExit={() => setPresenting(null)} />
+                <Presenter nodes={nodes} setNodes={setNodes} options={presenting} onExit={onStopPresenting} />
             )}
         </div>
     );
@@ -447,6 +568,12 @@ function CanvasApp() {
     const [authOpen, setAuthOpen] = useState(false);
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [presentPanelOpen, setPresentPanelOpen] = useState(false);
+    const [templatesOpen, setTemplatesOpen] = useState(false);
+    const [presenting, setPresenting] = useState<PresentOptions | null>(null);
+    const startPresenting = useCallback((options: PresentOptions) => {
+        setPresentPanelOpen(false);
+        setPresenting(options);
+    }, []);
 
     // Ctrl+K / Cmd+K opens the command palette from anywhere, even while typing in a node
     useEffect(() => {
@@ -541,6 +668,18 @@ function CanvasApp() {
         }
     }
 
+    async function newFromTemplate(template: Template) {
+        setTemplatesOpen(false);
+        try {
+            const info = await store.create(template.name, template.build());
+            setCanvases((list) => [...list, info]);
+            switchTo(info.id);
+            toast(`Created "${template.name}"`);
+        } catch (err) {
+            toast(errorMessage(err));
+        }
+    }
+
     async function renameCanvas() {
         const current = canvases.find((c) => c.id === activeId);
         const name = await prompt({
@@ -596,11 +735,13 @@ function CanvasApp() {
                 saveStatus={saveStatus}
                 onSwitch={switchTo}
                 onNew={newCanvas}
+                onNewFromTemplate={() => setTemplatesOpen(true)}
                 onRename={renameCanvas}
                 onDelete={deleteCanvas}
                 onOpenSettings={() => setSettingsOpen(true)}
                 onSearch={() => setPaletteOpen(true)}
-                onPresent={() => setPresentPanelOpen((open) => !open)}
+                onPresent={() => startPresenting(loadPresentOptions())}
+                onArrangeSlides={() => setPresentPanelOpen((open) => !open)}
                 onSignIn={() => setAuthOpen(true)}
                 onSignOut={async () => {
                     await signOut();
@@ -640,6 +781,10 @@ function CanvasApp() {
                         presentPanelOpen={presentPanelOpen}
                         onOpenPresentPanel={() => setPresentPanelOpen(true)}
                         onClosePresentPanel={() => setPresentPanelOpen(false)}
+                        presenting={presenting}
+                        onStartPresenting={startPresenting}
+                        onStopPresenting={() => setPresenting(null)}
+                        onNewFromTemplate={() => setTemplatesOpen(true)}
                     />
                 </ReactFlowProvider>
             ) : (
@@ -649,6 +794,7 @@ function CanvasApp() {
             )}
 
             <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+            <TemplatePicker open={templatesOpen} onClose={() => setTemplatesOpen(false)} onPick={(t) => void newFromTemplate(t)} />
             <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
         </>
     );

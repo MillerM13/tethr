@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Check, ChevronDown, LogOut, Pencil, Play, Plus, Search, Settings, Trash2 } from "lucide-react";
+import { Check, ChevronDown, LayoutTemplate, ListOrdered, LogOut, Pencil, Play, Plus, Search, Settings, Trash2 } from "lucide-react";
 import { isMac } from "./contextMenu";
 
 export type SaveStatus = "idle" | "saving" | "saved" | "error";
@@ -13,11 +13,13 @@ type TopBarProps = {
     userEmail: string | null;
     onSwitch: (id: string) => void;
     onNew: () => void;
+    onNewFromTemplate: () => void;
     onRename: () => void;
     onDelete: () => void;
     onOpenSettings: () => void;
     onSearch: () => void;
     onPresent: () => void;
+    onArrangeSlides: () => void;
     onSignIn: () => void;
     onSignOut: () => void;
     saveStatus: SaveStatus;
@@ -50,11 +52,13 @@ export default function TopBar({
                                    userEmail,
                                    onSwitch,
                                    onNew,
+                                   onNewFromTemplate,
                                    onRename,
                                    onDelete,
                                    onOpenSettings,
                                    onSearch,
                                    onPresent,
+                                   onArrangeSlides,
                                    onSignIn,
                                    onSignOut,
                                    saveStatus,
@@ -113,6 +117,10 @@ export default function TopBar({
                             <span className="tt-menu-check"><Plus size={14} /></span>
                             New canvas
                         </button>
+                        <button className="tt-menu-item" role="menuitem" onClick={() => runCanvas(onNewFromTemplate)}>
+                            <span className="tt-menu-check"><LayoutTemplate size={14} /></span>
+                            New from template
+                        </button>
                         <button className="tt-menu-item" role="menuitem" onClick={() => runCanvas(onRename)}>
                             <span className="tt-menu-check"><Pencil size={14} /></span>
                             Rename canvas
@@ -127,10 +135,16 @@ export default function TopBar({
 
             <div style={{ flex: 1 }} />
 
-            <button className="tt-present-btn" onClick={onPresent} title="Present this canvas (P)">
-                <Play size={14} />
-                <span>Present</span>
-            </button>
+            {/* Split button: the big part starts presenting, the small part picks the slide order */}
+            <div className="tt-present-split">
+                <button className="tt-present-btn" onClick={onPresent} title="Start presenting (P)">
+                    <Play size={14} />
+                    <span>Present</span>
+                </button>
+                <button className="tt-present-btn tt-present-arrange" onClick={onArrangeSlides} title="Choose slides and their order" aria-label="Choose slides and their order">
+                    <ListOrdered size={15} />
+                </button>
+            </div>
 
             <button className="tt-search" onClick={onSearch} title="Search and commands">
                 <Search size={15} />
