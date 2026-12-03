@@ -1,7 +1,7 @@
 "use client";
 import { Link2, StickyNote, Trash2 } from "lucide-react";
 import { NodeResizer, useReactFlow, type Node, type NodeProps } from "@xyflow/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { useFromNodes } from "@/lib/useFromNodes";
@@ -17,6 +17,14 @@ import { preConfirmed } from "@/lib/deleteConfirm";
 // Stickies that should open in typing mode the moment they appear (just added)
 const editOnMount = new Set<string>();
 export const editWhenAdded = (id: string) => editOnMount.add(id);
+
+// Each note leans a little, always the same way (worked out from its id), so a few of
+// them look hand-placed. It straightens up when you hover, select, or type in it.
+function tiltFor(id: string) {
+    let h = 0;
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+    return ((Math.abs(h) % 5) - 2) * 0.6; // -1.2° to 1.2°
+}
 
 // Short notes get bigger text
 function sizeFor(text: string) {
@@ -116,6 +124,7 @@ export default function StickyNode({ id, data, selected }: NodeProps) {
 
             <div
                 className={`tt-node-body tt-sticky${editing ? " editing" : ""}`}
+                style={{ "--tilt": `${tiltFor(id)}deg` } as CSSProperties}
                 onDoubleClick={(e) => {
                     e.stopPropagation();
                     setEditing(true);
