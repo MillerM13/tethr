@@ -8,6 +8,7 @@ import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { StatusBar, isStatus } from "./status";
 import { ItemHandles, useIsOnBoard } from "./links";
+import FarCard, { dueText, joinParts } from "./farCard";
 
 
 type NoteData = {
@@ -36,6 +37,11 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
     return (
         <>
             <ItemHandles />
+            <FarCard
+                id={id}
+                title={title.trim() || "Note"}
+                detail={joinParts(text.trim().split("\n")[0].slice(0, 80) || "Empty note", dueText(d.dueDate))}
+            />
             <NodeResizer
                 isVisible={selected}
                 minWidth={200}
@@ -47,6 +53,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
             />
             <div
                 ref={scaleRef}
+                className="tt-node-body"
                 style={{
                     zoom: scale,
                     background: "var(--n-bg)",
@@ -69,6 +76,12 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                         className="nodrag"
                         value={title}
                         onChange={(e) => updateNodeData(id, { title: e.target.value })}
+                        onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                                e.preventDefault();
+                                e.currentTarget.blur(); // Enter finishes the title, like the checklist
+                            }
+                        }}
                         placeholder="Title"
                         style={{
                             flex: 1,

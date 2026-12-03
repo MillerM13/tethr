@@ -17,6 +17,7 @@ import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { itemStatus } from "./status";
+import FarCard, { joinParts } from "./farCard";
 
 type View = "agenda" | "year" | "month" | "week" | "day";
 type CalendarEvent = { id: string; title: string; type: string; iso: string; done: boolean };
@@ -534,6 +535,16 @@ export default function CalendarNode({ id, selected }: NodeProps) {
 
     return (
         <>
+            <FarCard
+                id={id}
+                title="Calendar"
+                detail={
+                    joinParts(
+                        next ? `Next: ${next.title}, ${relativeLabel(next.iso, todayISO).toLowerCase()}` : "Nothing coming up",
+                        overdue.length > 0 && `${overdue.length} overdue`
+                    )
+                }
+            />
             <NodeResizer
                 isVisible={selected}
                 minWidth={300}
@@ -580,6 +591,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
             `}</style>
             <div
                 ref={scaleRef}
+                className="tt-node-body"
                 style={{
                     zoom: scale,
                     background: "var(--n-bg)",

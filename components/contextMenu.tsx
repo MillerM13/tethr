@@ -62,8 +62,23 @@ export const keys = (shift: boolean, key: string) =>
     isMac ? `⌘${shift ? "⇧" : ""}${key}` : `Ctrl+${shift ? "Shift+" : ""}${key}`;
 
 // Keyboard shortcuts for arranging and navigating
-export function useCanvasShortcuts(setNodes: SetNodes) {
-    const { fitView, getNodes } = useReactFlow();
+// Nodes in reading order: top to bottom in rows, left to right within a row
+function readingOrder(nodes: Node[]) {
+    const center = (n: Node) => ({
+        x: n.position.x + (n.measured?.width ?? 0) / 2,
+        y: n.position.y + (n.measured?.height ?? 0) / 2,
+    });
+    return [...nodes].sort((a, b) => {
+        const ca = center(a);
+        const cb = center(b);
+        const rowA = Math.floor(ca.y / 300);
+        const rowB = Math.floor(cb.y / 300);
+        return rowA - rowB || ca.x - cb.x;
+    });
+}
+
+export function useCanvasShortcuts(setNodes: SetNodes, onFly: (id: string) => void) {
+    const { fitView, getNodes, zoomIn, zoomOut, zoomTo } = useReactFlow();
     useEffect(() => {
         function onKey(e: KeyboardEvent) {
             const target = e.target as HTMLElement | null;
@@ -88,11 +103,30 @@ export function useCanvasShortcuts(setNodes: SetNodes) {
             } else if (!mod && e.shiftKey && e.code === "Digit2" && ids.length) {
                 e.preventDefault();
                 void fitView({ ...FIT_ALL, maxZoom: 1.2, nodes: selected });
+            } else if (!mod && !e.altKey && (e.code === "Equal" || e.code === "NumpadAdd")) {
+                e.preventDefault();
+                void zoomIn({ duration: 250 });
+            } else if (!mod && !e.altKey && (e.code === "Minus" || e.code === "NumpadSubtract")) {
+                e.preventDefault();
+                void zoomOut({ duration: 250 });
+            } else if (!mod && e.shiftKey && e.code === "Digit0") {
+                e.preventDefault();
+                void zoomTo(1, { duration: 300 });
+            } else if (!mod && !e.altKey && e.key === "Tab") {
+                // Tab / Shift+Tab hops between nodes like slides
+                const all = readingOrder(getNodes());
+                if (all.length === 0) return;
+                e.preventDefault();
+                const at = all.findIndex((n) => n.selected);
+                const step = e.shiftKey ? -1 : 1;
+                const next = all[at === -1 ? (e.shiftKey ? all.length - 1 : 0) : (at + step + all.length) % all.length];
+                setNodes((ns) => ns.map((n) => (n.selected === (n.id === next.id) ? n : { ...n, selected: n.id === next.id })));
+                onFly(next.id);
             }
         }
         window.addEventListener("keydown", onKey);
         return () => window.removeEventListener("keydown", onKey);
-    }, [setNodes, fitView, getNodes]);
+    }, [setNodes, fitView, getNodes, zoomIn, zoomOut, zoomTo, onFly]);
 }
 
 // Shared shell: stays on screen, closes on outside click / Escape / resize

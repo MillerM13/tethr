@@ -41,6 +41,8 @@ import { NodeMenu, PaneMenu, isMac, minimapColor, useCanvasShortcuts, type AddOp
 import { FIT_ALL, useFlyTo } from "@/lib/useFlyTo";
 import { isLocked, setLocked, topZ } from "@/lib/layers";
 import { useHistory } from "@/lib/useHistory";
+import { useSmartWheel } from "@/lib/useSmartWheel";
+import { ZoomPercent, ZoomWatcher } from "./canvasZoom";
 import { onNodeDragStarted, useDragAnywhere } from "@/lib/useDragAnywhere";
 import { isValidLink, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
@@ -105,6 +107,8 @@ function CanvasInner({
     const { confirm } = useDialogs();
     const { undo, redo } = useHistory({ nodes, edges, setNodes, setEdges, ready: loaded });
     useDragAnywhere();
+    const flowRef = useRef<HTMLDivElement>(null);
+    useSmartWheel(flowRef, settings.wheel);
     const allLocked = nodes.length > 0 && nodes.every(isLocked);
 
     // Every way of deleting nodes (Backspace, Delete, trash buttons, menus) asks first,
@@ -127,7 +131,7 @@ function CanvasInner({
     const [menu, setMenu] = useState<MenuState | null>(null);
     const closeMenu = useCallback(() => setMenu(null), []);
     const menuNode = menu?.kind === "node" ? nodes.find((n) => n.id === menu.id) : undefined;
-    useCanvasShortcuts(setNodes);
+    useCanvasShortcuts(setNodes, flyTo);
 
     const lastJson = useRef("");
     const pending = useRef<CanvasData | null>(null);
@@ -278,6 +282,7 @@ function CanvasInner({
             )}
 
             <ReactFlow
+                ref={flowRef}
                 nodes={nodes}
                 edges={edges}
                 onNodesChange={onNodesChange}
@@ -305,10 +310,11 @@ function CanvasInner({
                 onMoveStart={closeMenu}
                 snapToGrid={settings.snapToGrid}
                 snapGrid={[16, 16]}
-                panOnScroll={settings.scrollBehavior === "pan"}
-                zoomOnScroll={settings.scrollBehavior === "zoom"}
+                panOnScroll={false}
+                zoomOnScroll={settings.wheel !== "pan"}
                 fitView
             >
+                <ZoomWatcher />
                 {settings.background !== "none" && <GridBackground variant={settings.background} />}
                 {/* Our own buttons so zooming animates and "lock" uses the same lock as the right-click menu */}
                 <Controls showZoom={false} showFitView={false} showInteractive={false}>
@@ -318,6 +324,7 @@ function CanvasInner({
                     <ControlButton onClick={() => void zoomOut({ duration: 250 })} title="Zoom out" aria-label="Zoom out">
                         <Minus size={14} />
                     </ControlButton>
+                    <ZoomPercent />
                     <ControlButton onClick={() => void fitView(FIT_ALL)} title="Fit everything (Shift+1)" aria-label="Fit everything">
                         <Maximize size={14} />
                     </ControlButton>

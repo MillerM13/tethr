@@ -15,7 +15,7 @@ export type Settings = {
     background: "dots" | "lines" | "none";
     showMinimap: boolean;
     snapToGrid: boolean;
-    scrollBehavior: "zoom" | "pan";
+    wheel: "auto" | "zoom" | "pan";
     confirmDelete: boolean;
 };
 
@@ -24,7 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
     background: "dots",
     showMinimap: true,
     snapToGrid: false,
-    scrollBehavior: "zoom",
+    wheel: "auto",
     confirmDelete: true,
 };
 

@@ -25,7 +25,8 @@ const BACKGROUND_OPTIONS: { value: Settings["background"]; label: string }[] = [
     { value: "lines", label: "Lines" },
     { value: "none", label: "None" },
 ];
-const SCROLL_OPTIONS: { value: Settings["scrollBehavior"]; label: string }[] = [
+const SCROLL_OPTIONS: { value: Settings["wheel"]; label: string }[] = [
+    { value: "auto", label: "Auto" },
     { value: "zoom", label: "Zoom" },
     { value: "pan", label: "Pan" },
 ];
@@ -174,11 +175,14 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                         <>
                             <h2 className="tt-settings-title">Canvas</h2>
                             <p className="tt-settings-sub">How the canvas behaves.</p>
-                            <Row title="Mouse wheel" hint="Zoom the canvas, or pan it (Ctrl + wheel should still zoom).">
+                            <Row
+                                title="Scrolling"
+                                hint="Auto: two fingers on a trackpad move around and pinching zooms; a mouse wheel zooms. Ctrl + scroll always zooms."
+                            >
                                 <Segmented
-                                    value={settings.scrollBehavior}
+                                    value={settings.wheel}
                                     options={SCROLL_OPTIONS}
-                                    onChange={(v) => update("scrollBehavior", v)}
+                                    onChange={(v) => update("wheel", v)}
                                 />
                             </Row>
                             <Row title="Snap to grid" hint="Nodes snap to a 16px grid while you move them.">

@@ -7,6 +7,7 @@ import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { STATUSES, isStatus, itemStatus, type Status } from "./status";
 import { BoardHandles, sidesFor, useLinkedIds } from "./links";
+import FarCard from "./farCard";
 
 type Card = {
     key: string; // unique across the board
@@ -220,6 +221,16 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
     return (
         <>
             <BoardHandles />
+            <FarCard
+                id={id}
+                title={title.trim() || "Kanban"}
+                detail={
+                    cards.length === 0
+                        ? "No cards yet"
+                        : STATUSES.map((s) => `${cards.filter((c) => c.status === s.value).length} ${s.label.toLowerCase()}`).join(" · ")
+                }
+                progress={cards.length ? cards.filter((c) => c.status === "done").length / cards.length : undefined}
+            />
             <NodeResizer
                 isVisible={selected}
                 minWidth={420}
@@ -241,6 +252,7 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
             `}</style>
             <div
                 ref={scaleRef}
+                className="tt-node-body"
                 style={{
                     zoom: scale,
                     background: "var(--n-bg)",

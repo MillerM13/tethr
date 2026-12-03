@@ -509,3 +509,50 @@ kbd {
 
 /* Lock-all button shows when it's on */
 .react-flow__controls-button.tt-control-on { color: var(--ui-accent); }
+
+/* ---------- Zoomed-out summary cards ----------
+   Always rendered, invisible until the canvas gets "tt-far". The card is opaque and
+   sits on top of the normal node, so only the card fades: in gently, out quickly.
+   The node underneath never fades, so there's no flash and nothing remounts. */
+.tt-far-card {
+    position: absolute; inset: 0; z-index: 2;
+    display: flex; flex-direction: column; justify-content: center;
+    gap: calc(8px / var(--tt-zoom, 1));
+    padding: 0 8%; box-sizing: border-box;
+    background: var(--n-bg); border: 1px solid var(--n-border); border-radius: 12px;
+    border-left: max(4px, calc(5px / var(--tt-zoom, 1))) solid var(--n-accent);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+    container-type: size;
+    font-family: var(--tt-font); color: var(--n-text);
+    opacity: 0; pointer-events: none;
+    transition: opacity 110ms ease-out;
+}
+/* Big enough to read at any zoom, but never bigger than the card itself */
+.tt-far-title {
+    font-size: min(calc(20px / var(--tt-zoom, 1)), 18cqw, 34cqh);
+    font-weight: 700; line-height: 1.15; letter-spacing: -0.01em;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+}
+.tt-far-detail {
+    font-size: min(calc(13px / var(--tt-zoom, 1)), 10.5cqw, 16cqh);
+    color: var(--n-dim); line-height: 1.3;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+.tt-far-bar {
+    height: min(calc(5px / var(--tt-zoom, 1)), 3cqh); border-radius: 999px; overflow: hidden;
+    background: var(--n-hover);
+}
+.tt-far-bar span { display: block; height: 100%; background: var(--n-accent); border-radius: inherit; transition: width 200ms ease; }
+
+.react-flow.tt-far .tt-far-card { opacity: 1; pointer-events: auto; cursor: grab; transition: opacity 220ms ease-in; }
+.react-flow.tt-far .tt-node-body { pointer-events: none; }
+.react-flow.tt-far .tt-handle,
+.react-flow.tt-far .react-flow__resize-control { visibility: hidden; }
+.react-flow.tt-far .react-flow__node.selected .tt-far-card { box-shadow: 0 0 0 calc(3px / var(--tt-zoom, 1)) var(--n-accent); }
+@media (prefers-reduced-motion: reduce) {
+    .tt-far-card, .react-flow.tt-far .tt-far-card { transition: none; }
+}
+
+/* Zoom level readout in the corner controls */
+.react-flow__controls-button.tt-zoom-pct { width: auto; min-width: 26px; font: 600 9px/1 var(--tt-font); }
