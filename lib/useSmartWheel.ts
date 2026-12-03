@@ -24,6 +24,13 @@ function looksLikeTrackpad(e: WheelEvent) {
 // The canvas's zoom limits (same as minZoom / maxZoom on <ReactFlow>)
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 2;
+const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
+
+// One scroll gesture = wheel events with no gap longer than this (trackpad momentum included).
+// A gesture stays with whatever it started on: the canvas keeps moving when you pass over a
+// list, and a list keeps scrolling (without dragging the canvas along) when you slide off it.
+const GESTURE_GAP = 200;
+let gesture: { inNode: boolean; pinch: boolean; until: number } | null = null;
 
 // Is there something between the pointer and this "nowheel" area that can actually scroll
 // in the direction of the wheel? (A note with short text has nothing to scroll.)
@@ -55,7 +62,8 @@ export function useSmartWheel(target: RefObject<HTMLElement | null>, mode: Mode)
             const px = e.clientX - rect.left;
             const py = e.clientY - rect.top;
             const { x, y, zoom } = getViewport();
-            const step = -e.deltaY * (e.deltaMode === 1 ? 0.05 : e.deltaMode ? 1 : 0.002) * (pinch ? 10 : 1);
+            // Exactly React Flow's step, so zooming feels the same over a node as on the canvas
+            const step = -e.deltaY * (e.deltaMode === 1 ? 0.05 : e.deltaMode ? 1 : 0.002) * (pinch && isMac ? 10 : 1);
             const next = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom * Math.pow(2, step)));
             if (next === zoom) return;
             void setViewport({ x: px - ((px - x) * next) / zoom, y: py - ((py - y) * next) / zoom, zoom: next });
@@ -74,10 +82,21 @@ export function useSmartWheel(target: RefObject<HTMLElement | null>, mode: Mode)
             }
 
             const pinch = e.ctrlKey || e.metaKey;
+            const scrollable = !!noWheel && !pinch && hasScrollbarFor(e, noWheel);
+            const now = performance.now();
+            if (!gesture || now > gesture.until || gesture.pinch !== pinch) gesture = { inNode: scrollable, pinch, until: 0 };
+            gesture.until = now + GESTURE_GAP;
+
+            if (gesture.inNode) {
+                // Started on something with a scrollbar: keep scrolling it, never the canvas
+                if (scrollable) return;
+                e.preventDefault();
+                e.stopPropagation();
+                return;
+            }
+
             if (noWheel) {
-                // A list or text with a scrollbar: let it scroll
-                if (!pinch && hasScrollbarFor(e, noWheel)) return;
-                // Otherwise React Flow ignores wheels here, so do what the canvas would do
+                // React Flow ignores wheels here, so do what the canvas would do
                 e.preventDefault();
                 e.stopPropagation();
                 if (pinch) return zoomAt(e, true);
