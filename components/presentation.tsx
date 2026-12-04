@@ -17,8 +17,8 @@ import { KindIcon } from "./nodes/farCard";
 import { accentOf } from "./contextMenu";
 
 type SetNodes = Dispatch<SetStateAction<Node[]>>;
-type Kind = "checklist" | "note" | "calendar" | "kanban" | "sticky";
-const KINDS = new Set(["checklist", "note", "calendar", "kanban", "sticky"]);
+type Kind = "checklist" | "note" | "calendar" | "kanban" | "sticky" | "timer";
+const KINDS = new Set(["checklist", "note", "calendar", "kanban", "sticky", "timer"]);
 
 // Same colors as each node type's accent in ui.css (or the node's own custom color)
 const TYPE_ACCENT: Record<string, string> = {
@@ -27,6 +27,7 @@ const TYPE_ACCENT: Record<string, string> = {
     calendar: "light-dark(#0891b2, #22d3ee)",
     kanban: "light-dark(#16a34a, #4ade80)",
     sticky: "light-dark(#eab308, #facc15)",
+    timer: "light-dark(#e11d48, #fb7185)",
 };
 
 function NodeBadge({ node }: { node: Node }) {

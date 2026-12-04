@@ -256,6 +256,7 @@
 .react-flow__node-calendar { --n-accent: light-dark(#0891b2, #22d3ee); }
 .react-flow__node-kanban { --n-accent: light-dark(#16a34a, #4ade80); }
 .react-flow__node-sticky { --n-accent: light-dark(#eab308, #facc15); }
+.react-flow__node-timer { --n-accent: light-dark(#e11d48, #fb7185); }
 
 /* Shades derived from each node's accent (must be defined on the node itself) */
 :root,
@@ -1252,3 +1253,69 @@ kbd {
 .tt-pick-len { font-size: 11px; color: var(--ui-dim); }
 .tt-pick-slot.on .tt-pick-len { color: inherit; opacity: 0.75; }
 @media (prefers-reduced-motion: reduce) { .tt-pick-pop { animation: none; } }
+
+/* ---------- Timer ---------- */
+.tt-timer-status {
+    padding: 2px 7px; border-radius: 999px; font-size: 9.5px; font-weight: 600; white-space: nowrap;
+    color: var(--n-faint); background: var(--n-hover);
+}
+.tt-timer.running .tt-timer-status { color: var(--n-accent-text); background: var(--n-accent-soft); }
+.tt-timer.finished .tt-timer-status { color: #fff; background: var(--n-accent); }
+.tt-timer-trash { display: inline-flex; padding: 0 2px; border: 0; background: none; color: var(--n-faint); cursor: pointer; }
+/* The ring fills the space between the header and the buttons */
+.tt-timer-face { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; margin: 8px 0 6px; container-type: size; }
+.tt-timer-face svg { position: absolute; width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); rotate: -90deg; overflow: visible; }
+.tt-timer-face circle { fill: none; stroke-width: 5; }
+.tt-timer-face .track { stroke: color-mix(in srgb, var(--n-accent) 13%, var(--n-hover)); }
+.tt-timer-face .fill {
+    stroke: var(--n-accent); stroke-linecap: round;
+    transition: stroke-dashoffset 260ms linear, stroke 200ms ease;
+}
+.tt-timer.running .tt-timer-face .fill { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--n-accent) 35%, transparent)); }
+.tt-timer:not(.running):not(.finished) .tt-timer-face .fill { stroke: color-mix(in srgb, var(--n-accent) 42%, var(--n-hover)); }
+.tt-timer-center { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.tt-timer-time, .tt-timer-edit {
+    font-family: inherit; font-size: min(15cqw, 15cqh, 40px); font-weight: 650; font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em; line-height: 1.1; color: var(--n-text);
+}
+.tt-timer-time { padding: 2px 8px; border: 0; border-radius: 10px; background: none; cursor: text; }
+.tt-timer-time:not(:disabled):hover { background: var(--n-hover); }
+.tt-timer-time:disabled { cursor: default; }
+.tt-timer.finished .tt-timer-time { color: var(--n-accent-text); }
+.tt-timer-edit {
+    width: 4.2em; padding: 2px 6px; text-align: center; box-sizing: border-box;
+    background: var(--n-input); border: 1px solid var(--n-accent); border-radius: 10px; outline: 3px solid var(--n-accent-soft);
+}
+.tt-timer-sub { font-size: 10.5px; color: var(--n-faint); white-space: nowrap; }
+.tt-timer-controls { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.tt-timer-controls button { display: inline-grid; place-items: center; border: 0; cursor: pointer; font-family: inherit; }
+.tt-timer-go {
+    width: 46px; height: 46px; border-radius: 50%; color: #fff; background: var(--n-accent);
+    box-shadow: 0 4px 12px -3px color-mix(in srgb, var(--n-accent) 60%, transparent);
+    transition: transform 120ms ease, filter 120ms ease;
+}
+.tt-timer-go:hover { filter: brightness(1.07); transform: scale(1.04); }
+.tt-timer-go:active { transform: scale(0.97); }
+.tt-timer-side {
+    display: inline-flex !important; align-items: center; gap: 1px; height: 32px; min-width: 32px; padding: 0 8px;
+    border-radius: 999px; font-size: 12px; font-weight: 650; color: var(--n-dim); background: var(--n-hover);
+    transition: color 120ms ease, background 120ms ease;
+}
+.tt-timer-side:hover:not(:disabled) { color: var(--n-accent-text); background: var(--n-accent-soft); }
+.tt-timer-side:disabled { opacity: 0.4; cursor: default; }
+.tt-timer-presets { display: flex; justify-content: center; gap: 4px; margin-top: 12px; flex-wrap: wrap; }
+.tt-timer-presets button {
+    padding: 3px 9px; border: 1px solid var(--n-border); border-radius: 999px; background: none; cursor: pointer;
+    font-family: inherit; font-size: 10.5px; font-weight: 500; color: var(--n-faint); transition: color 120ms, background 120ms, border-color 120ms;
+}
+.tt-timer-presets button:hover:not(:disabled) { color: var(--n-text); background: var(--n-hover); }
+.tt-timer-presets button.on { color: var(--n-accent-text); border-color: color-mix(in srgb, var(--n-accent) 45%, transparent); background: var(--n-accent-soft); }
+.tt-timer-presets button:disabled:not(.on) { opacity: 0.45; cursor: default; }
+.tt-timer-done { margin-top: 8px; text-align: center; font-size: 10px; color: var(--n-faint); }
+/* Time's up: a few gentle pulses */
+.tt-timer.ringing { animation: tt-timer-ring 1s ease-in-out 4; }
+@keyframes tt-timer-ring {
+    0%, 100% { box-shadow: inset 0 3px 0 var(--n-accent), 0 0 0 0 color-mix(in srgb, var(--n-accent) 45%, transparent); }
+    50% { box-shadow: inset 0 3px 0 var(--n-accent), 0 0 0 10px color-mix(in srgb, var(--n-accent) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .tt-timer.ringing { animation: none; } .tt-timer-face .fill { transition: none; } }
