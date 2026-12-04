@@ -48,6 +48,7 @@ const TYPE_COLORS: Record<string, string> = {
     note: "#f59e0b",
     calendar: "#06b6d4",
     kanban: "#22c55e",
+    Timer: "#f43f5e",
     sticky: "#eab308",
 };
 

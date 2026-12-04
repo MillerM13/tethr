@@ -17,7 +17,7 @@ import {
     type Edge,
     type Node,
 } from "@xyflow/react";
-import { CalendarDays, FileText, ListChecks, Lock, LockOpen, Maximize, Minus, Plus, SquareKanban, StickyNote } from "lucide-react";
+import { CalendarDays, FileText, ListChecks, Lock, LockOpen, Maximize, Minus, Plus, SquareKanban, StickyNote, Timer } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./ui.css";
 import { MIGRATED_PREFIX } from "@/lib/storageKeys";
@@ -36,6 +36,7 @@ import ChecklistNode from "./nodes/checklistNode";
 import NoteNode from "./nodes/note";
 import CalendarNode from "./nodes/calendarNode";
 import KanbanNode from "./nodes/kanbanNode";
+import timeNode from "./nodes/timeNode";
 import StickyNode, { editWhenAdded } from "./nodes/stickyNode";
 import TopBar, { type SaveStatus } from "./topBar";
 import GridBackground from "./gridBackground";
@@ -85,6 +86,7 @@ const nodeTypes = {
     calendar: CalendarNode,
     kanban: KanbanNode,
     sticky: StickyNode,
+    timer: timeNode,
 };
 
 // Every link (old saved ones included) is drawn by LinkEdge
@@ -99,6 +101,7 @@ const nodeOptions: AddOption[] = [
     { type: "note", label: "Note", icon: FileText, width: 250, height: 250 },
     { type: "calendar", label: "Calendar", icon: CalendarDays, width: 360, height: 400 },
     { type: "kanban", label: "Kanban", icon: SquareKanban, width: 560, height: 380 },
+    { type: "timer", label: "Timer", icon: Timer, width: 260, height: 260},
     { type: "sticky", label: "Quick note", icon: StickyNote, width: 200, height: 120 },
 ];
 
