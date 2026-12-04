@@ -267,16 +267,26 @@
     --n-accent-light: color-mix(in srgb, var(--n-accent) 55%, transparent);
 }
 
-/* Nodes pop in and lift while dragged. This uses the separate `scale` property,
-   because React Flow positions nodes with `transform` and animating that would make them jump. */
+/* Nodes pop in and lift a little while dragged. The scaling is done on the card inside the node
+   (.tt-node-body), never on the node's own box: React Flow places nodes with a `transform` on that
+   box, so scaling it would also stretch the node's position on the canvas, making a lifted node
+   slide away from the cursor and "drop" back when let go (further the farther it is from the start). */
 @media (prefers-reduced-motion: no-preference) {
     .react-flow__node {
-        animation: tt-node-in 260ms cubic-bezier(0.2, 0.9, 0.3, 1.15);
-        transition: scale 150ms ease, filter 150ms ease;
+        animation: tt-node-in 260ms ease-out;
+        transition: filter 140ms ease;
     }
-    .react-flow__node.dragging { scale: 1.02; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.18)); }
+    .react-flow__node .tt-node-body {
+        animation: tt-node-pop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+        animation-delay: inherit; /* so it pops along with its node when a canvas opens one by one */
+        transition: scale 140ms ease;
+        transform-origin: center;
+    }
+    .react-flow__node.dragging { filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.16)); }
+    .react-flow__node.dragging .tt-node-body { scale: 1.01; }
 }
-@keyframes tt-node-in { from { opacity: 0; scale: 0.92; } to { opacity: 1; scale: 1; } }
+@keyframes tt-node-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes tt-node-pop { from { scale: 0.92; } to { scale: 1; } }
 
 /* Welcome card on an empty canvas */
 .tt-empty {
@@ -1318,10 +1328,14 @@ kbd {
 .tt-timer-presets button.on { color: var(--n-accent-text); border-color: color-mix(in srgb, var(--n-accent) 45%, transparent); background: var(--n-accent-soft); }
 .tt-timer-presets button:disabled:not(.on) { opacity: 0.45; cursor: default; }
 .tt-timer-done { margin-top: 8px; text-align: center; font-size: 10px; color: var(--n-faint); }
-/* Time's up: a few gentle pulses */
-.tt-timer.ringing { animation: tt-timer-ring 1s ease-in-out 4; }
-@keyframes tt-timer-ring {
-    0%, 100% { box-shadow: inset 0 3px 0 var(--n-accent), 0 0 0 0 color-mix(in srgb, var(--n-accent) 45%, transparent); }
-    50% { box-shadow: inset 0 3px 0 var(--n-accent), 0 0 0 10px color-mix(in srgb, var(--n-accent) 0%, transparent); }
+/* Time's up: a few gentle pulses (on their own layer, so the card's pop-in animation isn't disturbed) */
+.tt-timer { position: relative; }
+.tt-timer.ringing::after {
+    content: ""; position: absolute; inset: -1px; border-radius: 12px; pointer-events: none;
+    animation: tt-timer-ring 1s ease-in-out 4;
 }
-@media (prefers-reduced-motion: reduce) { .tt-timer.ringing { animation: none; } .tt-timer-face .fill { transition: none; } }
+@keyframes tt-timer-ring {
+    0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--n-accent) 45%, transparent); }
+    50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--n-accent) 0%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) { .tt-timer.ringing::after { animation: none; } .tt-timer-face .fill { transition: none; } }
