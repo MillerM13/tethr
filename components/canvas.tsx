@@ -50,8 +50,9 @@ import { PresentPanel, Presenter } from "./presentation";
 import { loadPresentOptions, slideOrder, type PresentOptions } from "@/lib/presentation";
 import { animatePositions, tidyLayout } from "@/lib/tidy";
 import TemplatePicker from "./ui/templatePicker";
-import { TEMPLATES, type Template } from "@/lib/templates";
+import type { Template } from "@/lib/templates";
 import DevPanel, { reportSave } from "./devPanel";
+import Guide from "./guide";
 import { onNodeDragStarted, onNodeDragStopped, useDragAnywhere } from "@/lib/useDragAnywhere";
 import { isValidLink, linkTargetAt, linkTo, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
@@ -116,7 +117,6 @@ type CanvasInnerProps = {
     onStartPresenting: (options: PresentOptions) => void;
     onStopPresenting: () => void;
     onNewFromTemplate: () => void;
-    onTakeTour: () => void;
 };
 
 type MenuState = { kind: "node"; id: string; x: number; y: number } | { kind: "pane"; x: number; y: number };
@@ -139,7 +139,6 @@ function CanvasInner({
                          onStartPresenting,
                          onStopPresenting,
                          onNewFromTemplate,
-                         onTakeTour,
                      }: CanvasInnerProps) {
     const { settings, update: updateSetting } = useSettings();
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
@@ -152,9 +151,12 @@ function CanvasInner({
     useDragAnywhere();
     const follow = useFollowPinned(setNodes, getNodes);
     const [menu, setMenu] = useState<MenuState | null>(null);
+    // The guided tour (popups that point at each part of the app)
+    const [guideOpen, setGuideOpen] = useState(false);
     const startPresenting = useCallback(
         (options: PresentOptions) => {
             setMenu(null);
+            setGuideOpen(false);
             onStartPresenting(options);
         },
         [onStartPresenting]
@@ -555,6 +557,7 @@ function CanvasInner({
                 })}
             </div>
 
+            {guideOpen && <Guide onClose={() => setGuideOpen(false)} />}
             {settings.devMode && !presenting && (
                 <DevPanel
                     nodes={nodes}
@@ -576,7 +579,7 @@ function CanvasInner({
                         <span><kbd>Right-click</kbd> to add anywhere</span>
                         <span><kbd>{isMac ? "⌘" : "Ctrl"}</kbd><kbd>K</kbd> to search</span>
                     </div>
-                    <button className="tt-empty-tour" onClick={onTakeTour}>
+                    <button className="tt-empty-tour" onClick={() => setGuideOpen(true)}>
                         New here? Take the tour →
                     </button>
                 </div>
@@ -720,6 +723,7 @@ function CanvasInner({
                     onArrangePresentation={onOpenPresentPanel}
                     onTidy={() => void tidy()}
                     onNewFromTemplate={onNewFromTemplate}
+                    onTour={() => setGuideOpen(true)}
                     onClose={onClosePalette}
                 />
             )}
@@ -852,13 +856,13 @@ function CanvasApp() {
         }
     }
 
-    async function newFromTemplate(template: Template, hint?: string) {
+    async function newFromTemplate(template: Template) {
         setTemplatesOpen(false);
         try {
             const info = await store.create(template.name, template.build());
             setCanvases((list) => [...list, info]);
             switchTo(info.id);
-            toast(`Created "${template.name}"${hint ? ` · ${hint}` : ""}`);
+            toast(`Created "${template.name}"`);
         } catch (err) {
             toast(errorMessage(err));
         }
@@ -969,7 +973,6 @@ function CanvasApp() {
                         onStartPresenting={startPresenting}
                         onStopPresenting={() => setPresenting(null)}
                         onNewFromTemplate={() => setTemplatesOpen(true)}
-                        onTakeTour={() => void newFromTemplate(TEMPLATES.find((t) => t.id === "tour")!, "press P to start the tour")}
                     />
                 </ReactFlowProvider>
             ) : (

@@ -1072,3 +1072,62 @@ kbd {
     font-size: 10.5px; color: var(--ui-dim);
 }
 .tt-dev footer b { font-weight: 600; color: var(--ui-text); }
+
+/* ---------- Guided tour ---------- */
+.tt-guide { --dim: light-dark(rgba(12, 14, 24, 0.55), rgba(0, 0, 0, 0.66)); position: fixed; inset: 0; z-index: 1000; pointer-events: none; font-family: var(--tt-font); }
+/* Invisible blockers around the spotlight: clicks only reach what's highlighted */
+.tt-guide-block { position: fixed; pointer-events: auto; }
+.tt-guide-hole {
+    position: fixed; border-radius: 14px; pointer-events: none;
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-accent) 70%, transparent), 0 0 0 9999px var(--dim);
+    transition: left 320ms cubic-bezier(0.2, 0.9, 0.3, 1), top 320ms cubic-bezier(0.2, 0.9, 0.3, 1),
+        width 320ms cubic-bezier(0.2, 0.9, 0.3, 1), height 320ms cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+.tt-guide-hole.none { box-shadow: 0 0 0 9999px var(--dim); }
+.tt-guide-hole.pulse { animation: tt-guide-pulse 1.4s ease-in-out infinite; }
+@keyframes tt-guide-pulse {
+    0%, 100% { box-shadow: 0 0 0 2px var(--ui-accent), 0 0 0 9999px var(--dim); }
+    50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--ui-accent) 45%, transparent), 0 0 0 9999px var(--dim); }
+}
+.tt-guide-card {
+    position: fixed; box-sizing: border-box; padding: 16px 18px 14px; pointer-events: auto;
+    color: var(--ui-text); background: var(--ui-bg); border: 1px solid var(--ui-border); border-radius: 14px;
+    box-shadow: 0 18px 48px -12px rgba(0, 0, 0, 0.45);
+    transition: left 320ms cubic-bezier(0.2, 0.9, 0.3, 1), top 320ms cubic-bezier(0.2, 0.9, 0.3, 1);
+    animation: tt-guide-in 220ms ease;
+}
+@keyframes tt-guide-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+/* The arrow: a little rotated square on the edge facing the spotlight */
+.tt-guide-card::before {
+    content: ""; position: absolute; width: 12px; height: 12px; background: inherit;
+    border: inherit; border-width: 1px 0 0 1px; rotate: 45deg;
+}
+.tt-guide-card.from-bottom::before { top: -7px; left: calc(var(--arrow) - 6px); }
+.tt-guide-card.from-top::before { bottom: -7px; left: calc(var(--arrow) - 6px); rotate: 225deg; }
+.tt-guide-card.from-right::before { left: -7px; top: calc(var(--arrow) - 6px); rotate: -45deg; }
+.tt-guide-card.from-left::before { right: -7px; top: calc(var(--arrow) - 6px); rotate: 135deg; }
+.tt-guide-card:not([class*="from-"])::before { display: none; }
+.tt-guide-close {
+    position: absolute; top: 10px; right: 10px; display: inline-flex; padding: 4px; border: 0; border-radius: 6px;
+    color: var(--ui-dim); background: none; cursor: pointer;
+}
+.tt-guide-close:hover { color: var(--ui-text); background: var(--ui-hover, rgba(127,127,127,0.12)); }
+.tt-guide-step { font-size: 11px; font-weight: 650; letter-spacing: 0.04em; color: var(--ui-accent); }
+.tt-guide-card h3 { margin: 4px 24px 6px 0; font-size: 16px; font-weight: 650; }
+.tt-guide-card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ui-dim); }
+.tt-guide-card kbd { font-size: 11px; }
+.tt-guide-dots { display: flex; gap: 4px; margin: 14px 0 12px; }
+.tt-guide-dots span { width: 6px; height: 6px; border-radius: 3px; background: var(--ui-border); transition: width 200ms ease, background 200ms ease; }
+.tt-guide-dots span.past { background: color-mix(in srgb, var(--ui-accent) 40%, var(--ui-border)); }
+.tt-guide-dots span.on { width: 18px; background: var(--ui-accent); }
+.tt-guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tt-guide-actions button { font: inherit; cursor: pointer; border: 0; border-radius: 9px; }
+.tt-guide-back { padding: 7px 12px; font-size: 13px; color: var(--ui-dim); background: none; }
+.tt-guide-back:hover { color: var(--ui-text); background: var(--ui-hover, rgba(127,127,127,0.12)); }
+.tt-guide-next { padding: 8px 16px; font-size: 13px; font-weight: 600; color: #fff; background: var(--ui-accent); }
+.tt-guide-next:hover { filter: brightness(1.08); }
+.tt-guide-waiting { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--ui-accent); }
+.tt-guide-waiting button { padding: 5px 9px; font-size: 12px; font-weight: 500; color: var(--ui-dim); background: none; }
+.tt-guide-waiting button:hover { color: var(--ui-text); }
+.tt-guide-nice { font-size: 13px; font-weight: 650; color: light-dark(#059669, #34d399); }
+@media (prefers-reduced-motion: reduce) { .tt-guide-hole, .tt-guide-card { transition: none; animation: none; } }

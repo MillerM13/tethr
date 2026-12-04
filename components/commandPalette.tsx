@@ -19,6 +19,7 @@ import {
     Search,
     Settings as SettingsIcon,
     Sparkles,
+    Compass,
     Sun,
 } from "lucide-react";
 import { useSettings, type Settings } from "./settings";
@@ -54,6 +55,7 @@ type Props = {
     onArrangePresentation: () => void;
     onTidy: () => void;
     onNewFromTemplate: () => void;
+    onTour: () => void;
     onClose: () => void;
 };
 
@@ -93,6 +95,7 @@ export default function CommandPalette({
     onArrangePresentation,
     onTidy,
     onNewFromTemplate,
+    onTour,
     onClose,
 }: Props) {
     const { getNodes, fitView } = useReactFlow();
@@ -179,6 +182,7 @@ export default function CommandPalette({
         const view: Omit<Command, "group" | "rank">[] = [
             { id: "fit", label: "Fit everything", sub: "Shift+1", icon: <Maximize size={16} />, run: () => void fitView(FIT_ALL) },
             { id: "tidy", label: "Tidy up", sub: "Shift+T", icon: <Sparkles size={16} />, run: onTidy },
+            { id: "tour", label: "Take the guided tour", sub: "tutorial help", icon: <Compass size={16} />, run: onTour },
             ...(["light", "dark", "system"] as Settings["theme"][]).map((t) => ({
                 id: `theme-${t}`,
                 label: `Theme: ${t[0].toUpperCase()}${t.slice(1)}`,
@@ -216,7 +220,7 @@ export default function CommandPalette({
             const items = list.filter((c) => c.group === g).sort((a, b) => b.rank - a.rank);
             return !query.trim() && g === "Jump to" ? items.slice(0, 6) : items;
         });
-    }, [query, options, canvases, activeId, settings, getNodes, fitView, update, onAdd, onFly, onSwitchCanvas, onNewCanvas, onOpenSettings, onUndo, onRedo, allLocked, onToggleLockAll, onPresent, onArrangePresentation, onTidy, onNewFromTemplate]);
+    }, [query, options, canvases, activeId, settings, getNodes, fitView, update, onAdd, onFly, onSwitchCanvas, onNewCanvas, onOpenSettings, onUndo, onRedo, allLocked, onToggleLockAll, onPresent, onArrangePresentation, onTidy, onNewFromTemplate, onTour]);
 
     const current = Math.min(active, Math.max(commands.length - 1, 0));
 
