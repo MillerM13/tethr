@@ -1,5 +1,5 @@
 "use client";
-import { Trash2 } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { NodeResizer, useReactFlow, type Node, type NodeProps } from "@xyflow/react";
 import { useFromNodes } from "@/lib/useFromNodes";
@@ -8,8 +8,13 @@ import {
     WEEKDAYS,
     addDays,
     addMonths,
+    formatTime,
+    formatTimeRange,
     fromISO,
     isISODate,
+    isTime,
+    minutesToTime,
+    timeToMinutes,
     monthGrid,
     startOfWeek,
     toISO,
@@ -22,14 +27,31 @@ import { itemStatus } from "./status";
 import FarCard, { DateTile, KindIcon } from "./farCard";
 
 type View = "agenda" | "year" | "month" | "week" | "day";
-type CalendarEvent = { id: string; title: string; type: string; iso: string; done: boolean };
+
+// An event you add right on a calendar (kept in that calendar's data)
+type StoredEvent = { id: string; title: string; date: string; start?: string; end?: string };
+type OwnRef = { calendarId: string; eventId: string };
+
+// Everything a calendar shows: checklists and notes with a due date, plus events added on any calendar
+type CalendarEvent = {
+    id: string; // unique key
+    nodeId: string; // the node to show when clicked
+    title: string;
+    type: string; // "checklist", "note" or "event"
+    iso: string;
+    done: boolean;
+    start?: string; // "HH:MM"
+    end?: string; // "HH:MM"
+    own?: OwnRef; // set for events added on a calendar (clicking edits them)
+};
 
 const VIEWS: View[] = ["agenda", "year", "month", "week", "day"];
-const HOUR_PX = 30;
+const HOUR_PX = 40;
 
 const TYPE_COLOR: Record<string, string> = {
     checklist: "light-dark(#6366f1, #818cf8)",
     note: "light-dark(#d97706, #fbbf24)",
+    event: "light-dark(#0891b2, #22d3ee)",
 };
 const colorOf = (type: string) => TYPE_COLOR[type] ?? "var(--n-accent)";
 
@@ -75,23 +97,63 @@ function isDone(n: Node) {
     return false;
 }
 
-// Every node on the canvas that has a due date, soonest first
+// Events stored on a calendar node (ignores anything malformed)
+function storedEvents(n: Node): StoredEvent[] {
+    const raw = n.data?.events;
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((e): e is StoredEvent => !!e && typeof e.id === "string" && isISODate(e.date));
+}
+
+// Everything with a date, soonest first (things without a time come first on their day)
 function collectEvents(nodes: Node[]): CalendarEvent[] {
     const list: CalendarEvent[] = [];
     for (const n of nodes) {
+        if (n.type === "calendar") {
+            for (const e of storedEvents(n)) {
+                const start = isTime(e.start) ? e.start : undefined;
+                list.push({
+                    id: `${n.id}:${e.id}`,
+                    nodeId: n.id,
+                    title: e.title?.trim() || "Untitled event",
+                    type: "event",
+                    iso: e.date,
+                    done: false,
+                    start,
+                    end: start && isTime(e.end) && e.end > start ? e.end : undefined,
+                    own: { calendarId: n.id, eventId: e.id },
+                });
+            }
+            continue;
+        }
         const due = n.data?.dueDate;
         if (!isISODate(due)) continue;
         const rawTitle = n.data?.title;
         const kind = n.type ? n.type[0].toUpperCase() + n.type.slice(1) : "Untitled";
         const title = typeof rawTitle === "string" && rawTitle.trim() ? rawTitle : kind;
-        list.push({ id: n.id, title, type: n.type ?? "node", iso: due, done: isDone(n) });
+        const start = isTime(n.data?.dueTime) ? n.data.dueTime : undefined;
+        const end = start && isTime(n.data?.dueEnd) && n.data.dueEnd > start ? n.data.dueEnd : undefined;
+        list.push({ id: n.id, nodeId: n.id, title, type: n.type ?? "node", iso: due, done: isDone(n), start, end });
     }
-    return list.sort((a, b) => a.iso.localeCompare(b.iso));
+    return list.sort((a, b) => a.iso.localeCompare(b.iso) || (a.start ?? "").localeCompare(b.start ?? ""));
+}
+
+// Side-by-side columns for timed items that overlap in the day view
+function layoutLanes(items: { start: number; end: number }[]) {
+    const lanes: number[] = []; // when each lane frees up
+    const placed = items.map((it) => {
+        let lane = lanes.findIndex((free) => free <= it.start);
+        if (lane === -1) lane = lanes.length;
+        lanes[lane] = it.end;
+        return lane;
+    });
+    return { placed, count: Math.max(1, lanes.length) };
 }
 
 export default function CalendarNode({ id, selected }: NodeProps) {
-    const { setNodes } = useReactFlow();
+    const { setNodes, updateNodeData, getNode } = useReactFlow();
     const flyTo = useFlyTo();
+    // The event open in the editor (it may live on another calendar)
+    const [editing, setEditing] = useState<OwnRef | null>(null);
     const [view, setView] = useState<View>("month");
     const [cursor, setCursor] = useState<Date>(() => new Date());
     const [now, setNow] = useState<Date>(() => new Date());
@@ -118,8 +180,14 @@ export default function CalendarNode({ id, selected }: NodeProps) {
         return map;
     }, [events]);
 
-    const overdue = events.filter((e) => !e.done && e.iso < todayISO);
-    const upcoming = events.filter((e) => !e.done && e.iso >= todayISO && daysBetween(todayISO, e.iso) <= 14);
+    // Overdue is for unfinished checklists and notes; an event in the past just happened
+    const overdue = events.filter((e) => !e.done && !e.own && e.iso < todayISO);
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+    const alreadyOver = (e: CalendarEvent) =>
+        e.iso === todayISO && !!e.start && timeToMinutes(e.end ?? e.start) < nowMinutes && (!!e.own || !!e.end);
+    const upcoming = events.filter(
+        (e) => !e.done && e.iso >= todayISO && daysBetween(todayISO, e.iso) <= 14 && !alreadyOver(e)
+    );
 
     // In day view, scroll the timeline so the current time is in view
     useEffect(() => {
@@ -141,6 +209,55 @@ export default function CalendarNode({ id, selected }: NodeProps) {
         }
         void flyTo(nodeId);
     }
+
+    // ---------- Events added on a calendar ----------
+    function eventsOf(calendarId: string) {
+        const n = getNode(calendarId);
+        return n ? storedEvents(n) : [];
+    }
+
+    // A new event on a day (at a time, if given) opens straight in the editor
+    function addEvent(date: string, startMin?: number) {
+        const nowMin = now.getHours() * 60 + now.getMinutes();
+        const start = startMin ?? (date === todayISO ? Math.min(22 * 60, Math.ceil((nowMin + 1) / 60) * 60) : 9 * 60);
+        const event: StoredEvent = {
+            id: crypto.randomUUID(),
+            title: "",
+            date,
+            start: minutesToTime(start),
+            end: minutesToTime(Math.min(start + 60, 23 * 60 + 59)),
+        };
+        updateNodeData(id, { events: [...eventsOf(id), event] });
+        setEditing({ calendarId: id, eventId: event.id });
+    }
+
+    function updateEvent(ref: OwnRef, patch: Partial<StoredEvent>) {
+        updateNodeData(ref.calendarId, {
+            events: eventsOf(ref.calendarId).map((e) => (e.id === ref.eventId ? { ...e, ...patch } : e)),
+        });
+    }
+
+    function deleteEvent(ref: OwnRef) {
+        updateNodeData(ref.calendarId, { events: eventsOf(ref.calendarId).filter((e) => e.id !== ref.eventId) });
+        setEditing(null);
+    }
+
+    // Done editing: an event left without a title is dropped (so a stray click leaves nothing behind)
+    function closeEditor() {
+        if (editing) {
+            const e = eventsOf(editing.calendarId).find((x) => x.id === editing.eventId);
+            if (e && !e.title.trim()) deleteEvent(editing);
+        }
+        setEditing(null);
+    }
+
+    function openItem(e: CalendarEvent) {
+        if (e.own) setEditing(e.own);
+        else goToNode(e.nodeId);
+    }
+
+    // "5:00 PM" or "7:00 – 9:00 AM"
+    const timeLabel = (e: CalendarEvent) => (e.start ? formatTimeRange(e.start, e.end) : undefined);
 
     function shift(dir: 1 | -1) {
         if (view === "year") setCursor(addMonths(cursor, 12 * dir));
@@ -177,8 +294,8 @@ export default function CalendarNode({ id, selected }: NodeProps) {
             <button
                 key={e.id}
                 className="cal-chip"
-                onClick={() => goToNode(e.id)}
-                title="Show on canvas"
+                onClick={() => openItem(e)}
+                title={e.own ? "Edit event" : "Show on canvas"}
                 style={{
                     display: "flex",
                     alignItems: "center",
@@ -216,7 +333,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
 
     function renderAgenda() {
         if (events.length === 0) {
-            return <Empty text="Nothing planned yet. Give a checklist or note a due date and it shows up here." />;
+            return <Empty text="Nothing planned yet. Add an event with +, or give a checklist or note a due date." />;
         }
         const groups: { label: string; items: CalendarEvent[]; tone?: string }[] = [
             { label: "Overdue", items: overdue, tone: "light-dark(#dc2626, #f87171)" },
@@ -233,7 +350,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                             <div style={{ fontSize: 10, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.04em", color: g.tone ?? "var(--n-faint)" }}>
                                 {g.label} · {g.items.length}
                             </div>
-                            {g.items.map((e) => renderChip(e, relativeLabel(e.iso, todayISO)))}
+                            {g.items.map((e) => renderChip(e, [relativeLabel(e.iso, todayISO), e.start ? formatTime(e.start) : ""].filter(Boolean).join(" · ")))}
                         </div>
                     ))}
                 {groups.every((g) => g.items.length === 0) && <Empty text="You're all caught up." />}
@@ -471,7 +588,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                                 {items.length === 0 ? (
                                     <span style={{ fontSize: 11, color: "var(--n-faint)" }}>Nothing planned</span>
                                 ) : (
-                                    items.map((e) => renderChip(e))
+                                    items.map((e) => renderChip(e, timeLabel(e)))
                                 )}
                             </div>
                         </div>
@@ -484,51 +601,106 @@ export default function CalendarNode({ id, selected }: NodeProps) {
     function renderDay() {
         const iso = toISO(cursor);
         const items = eventsByDate[iso] ?? [];
+        const allDay = items.filter((e) => !e.start);
+        const timed = items
+            .filter((e) => e.start)
+            .map((e) => {
+                const s0 = timeToMinutes(e.start!);
+                // A deadline with no end time shows as a short block at its time
+                return { e, start: s0, end: e.end ? timeToMinutes(e.end) : s0 + 30 };
+            })
+            .sort((a, b) => a.start - b.start);
+        const { placed, count } = layoutLanes(timed);
         const isToday = iso === todayISO;
         const minutes = now.getHours() * 60 + now.getMinutes();
+
+        // Clicking an empty spot on the timeline adds an event there (to the half hour)
+        function addAt(e: React.MouseEvent<HTMLDivElement>) {
+            const row = e.currentTarget.getBoundingClientRect();
+            const hour = Number(e.currentTarget.dataset.hour);
+            const within = Math.min(0.99, Math.max(0, (e.clientY - row.top) / row.height));
+            addEvent(iso, hour * 60 + Math.floor(within * 2) * 30);
+        }
+
         return (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                {/* Things due this day (they have a date but no time yet) */}
-                <div
-                    style={{
-                        position: "sticky",
-                        top: 0,
-                        zIndex: 1,
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 4,
-                        paddingBottom: 6,
-                        background: "var(--n-bg)",
-                        borderBottom: "1px solid var(--n-border)",
-                    }}
-                >
-                    <span style={{ fontSize: 10, fontWeight: 600, color: "var(--n-faint)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
-                        Due {isToday ? "today" : "this day"}
-                    </span>
-                    {items.length === 0 ? (
-                        <span style={{ fontSize: 11, color: "var(--n-faint)" }}>Nothing planned</span>
-                    ) : (
-                        items.map((e) => renderChip(e))
-                    )}
-                </div>
-                {/* Hour timeline with a line at the current time */}
+                {/* Things on this day without a time (or a hint when the day is empty) */}
+                {(allDay.length > 0 || items.length === 0) && (
+                    <div
+                        style={{
+                            position: "sticky",
+                            top: 0,
+                            zIndex: 3,
+                            display: "flex",
+                            flexDirection: "column",
+                            gap: 4,
+                            paddingBottom: 6,
+                            background: "var(--n-bg)",
+                            borderBottom: "1px solid var(--n-border)",
+                        }}
+                    >
+                        <span style={{ fontSize: 10, fontWeight: 600, color: "var(--n-faint)", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+                            {allDay.length > 0 ? `Due ${isToday ? "today" : "this day"}` : "Nothing planned"}
+                        </span>
+                        {allDay.map((e) => renderChip(e))}
+                        {items.length === 0 && (
+                            <span style={{ fontSize: 11, color: "var(--n-faint)" }}>Click a time below to add an event.</span>
+                        )}
+                    </div>
+                )}
+                {/* Hour timeline: timed items sit at their time; a red line marks now */}
                 <div style={{ position: "relative" }}>
                     {Array.from({ length: 24 }, (_, h) => (
                         <div
                             key={h}
+                            data-hour={h}
+                            className="cal-hour"
+                            onClick={addAt}
+                            title="Click to add an event"
                             style={{
                                 height: HOUR_PX,
                                 display: "flex",
                                 gap: 8,
                                 borderTop: "1px solid var(--n-hover)",
                                 opacity: isToday && h < now.getHours() ? 0.45 : 1,
+                                cursor: "pointer",
                             }}
                         >
-                            <span style={{ width: 34, fontSize: 9, color: "var(--n-faint)", transform: "translateY(-6px)", background: "var(--n-bg)" }}>
+                            <span style={{ width: 34, fontSize: 9, color: "var(--n-faint)", transform: "translateY(-6px)", background: "var(--n-bg)", pointerEvents: "none" }}>
                                 {h === 0 ? "" : `${((h + 11) % 12) + 1} ${h < 12 ? "AM" : "PM"}`}
                             </span>
                         </div>
                     ))}
+                    {timed.map(({ e, start, end }, i) => {
+                        const lane = placed[i];
+                        const height = Math.max(((end - start) / 60) * HOUR_PX, 20);
+                        const short = height < 34;
+                        return (
+                            <button
+                                key={e.id}
+                                className="cal-block"
+                                onClick={() => openItem(e)}
+                                title={`${e.title} · ${timeLabel(e)}${e.own ? "" : ". Click to show it on the canvas"}`}
+                                style={{
+                                    top: (start / 60) * HOUR_PX + 1,
+                                    height: height - 2,
+                                    left: `calc(42px + (100% - 46px) * ${lane / count})`,
+                                    width: `calc((100% - 46px) / ${count} - 2px)`,
+                                    borderLeftColor: colorOf(e.type),
+                                    background: `color-mix(in srgb, ${colorOf(e.type)} 16%, var(--n-bg))`,
+                                    opacity: e.done ? 0.55 : 1,
+                                    flexDirection: short ? "row" : "column",
+                                    alignItems: short ? "center" : "flex-start",
+                                }}
+                            >
+                                <span className="cal-block-title" style={{ textDecoration: e.done ? "line-through" : "none" }}>
+                                    {!e.end && !e.own ? "Due: " : ""}
+                                    {e.title}
+                                </span>
+                                <span className="cal-block-time">{timeLabel(e)}</span>
+                            </button>
+                        );
+                    })}
                     {isToday && (
                         <div
                             className="cal-now"
@@ -536,6 +708,85 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                             title={now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
                         />
                     )}
+                </div>
+            </div>
+        );
+    }
+
+    // The editor for an event added on a calendar
+    function renderEditor() {
+        if (!editing) return null;
+        const ev = eventsOf(editing.calendarId).find((e) => e.id === editing.eventId);
+        if (!ev) return null;
+        const ref = editing;
+        return (
+            <div
+                className="cal-editor-backdrop nodrag nowheel"
+                onPointerDown={(e) => {
+                    if (e.target === e.currentTarget) closeEditor();
+                }}
+            >
+                <div
+                    className="cal-editor"
+                    role="dialog"
+                    aria-label="Edit event"
+                    onKeyDown={(e) => {
+                        if (e.key === "Escape" || (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT")) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            closeEditor();
+                        }
+                    }}
+                >
+                    <input
+                        autoFocus
+                        className="cal-editor-title"
+                        placeholder="Event name"
+                        value={ev.title}
+                        onChange={(e) => updateEvent(ref, { title: e.target.value })}
+                    />
+                    <div className="cal-editor-row">
+                        <input
+                            type="date"
+                            value={ev.date}
+                            aria-label="Date"
+                            onChange={(e) => e.target.value && updateEvent(ref, { date: e.target.value })}
+                        />
+                    </div>
+                    <div className="cal-editor-row">
+                        <input
+                            type="time"
+                            value={ev.start ?? ""}
+                            aria-label="Starts"
+                            onChange={(e) => {
+                                const start = e.target.value || undefined;
+                                // Keep the same length when moving the start
+                                const len = ev.start && ev.end ? timeToMinutes(ev.end) - timeToMinutes(ev.start) : 60;
+                                updateEvent(ref, { start, end: start ? minutesToTime(timeToMinutes(start) + len) : undefined });
+                            }}
+                        />
+                        <span>–</span>
+                        <input
+                            type="time"
+                            value={ev.end ?? ""}
+                            aria-label="Ends"
+                            disabled={!ev.start}
+                            onChange={(e) => updateEvent(ref, { end: e.target.value && ev.start && e.target.value > ev.start ? e.target.value : undefined })}
+                        />
+                        {ev.start && (
+                            <button className="cal-editor-link" onClick={() => updateEvent(ref, { start: undefined, end: undefined })}>
+                                All day
+                            </button>
+                        )}
+                    </div>
+                    <div className="cal-editor-actions">
+                        <button className="cal-editor-delete" onClick={() => deleteEvent(ref)}>
+                            <Trash2 size={12} /> Delete
+                        </button>
+                        <button className="cal-editor-done" onClick={closeEditor}>
+                            Done
+                        </button>
+                    </div>
                 </div>
             </div>
         );
@@ -550,7 +801,9 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                 kind="calendar"
                 title={next ? next.title : "Nothing coming up"}
                 detail={[
-                    next ? `Next up, ${lowerIfWord(relativeLabel(next.iso, todayISO))}` : "You're all caught up",
+                    next
+                        ? `Next up, ${lowerIfWord(relativeLabel(next.iso, todayISO))}${next.start ? ` at ${formatTime(next.start)}` : ""}`
+                        : "You're all caught up",
                     overdue.length > 0 ? `${overdue.length} overdue` : "",
                 ]
                     .filter(Boolean)
@@ -592,8 +845,41 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                     }
                     .cal-titles .more { border: 0; background: none; color: var(--n-faint); }
                 }
+                .cal-hour:hover { background: linear-gradient(90deg, transparent 42px, var(--n-hover) 42px); }
+                .cal-block {
+                    position: absolute; z-index: 1; box-sizing: border-box; display: flex; gap: 1px 6px;
+                    justify-content: flex-start; overflow: hidden; padding: 2px 6px; text-align: left;
+                    border: 0; border-left: 3px solid; border-radius: 5px; cursor: pointer;
+                    font-family: inherit; color: var(--n-text); transition: filter 120ms ease;
+                }
+                .cal-block:hover { filter: brightness(0.97) saturate(1.2); }
+                .cal-block-title { font-size: 10.5px; font-weight: 600; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+                .cal-block-time { font-size: 9px; color: var(--n-dim); white-space: nowrap; }
+                .cal-editor-backdrop {
+                    position: absolute; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center;
+                    padding: 14px; border-radius: 12px; background: color-mix(in srgb, var(--n-bg) 55%, transparent);
+                    backdrop-filter: blur(2px);
+                }
+                .cal-editor {
+                    width: 100%; max-width: 290px; display: flex; flex-direction: column; gap: 8px; padding: 12px;
+                    background: var(--n-bg); border: 1px solid var(--n-border); border-radius: 12px;
+                    box-shadow: inset 0 3px 0 ${"var(--n-accent)"}, 0 12px 32px -8px rgba(0,0,0,0.35);
+                    animation: calfade 140ms ease;
+                }
+                .cal-editor input { font-family: inherit; font-size: 11px; color: var(--n-text); background: var(--n-input); border: 1px solid var(--n-border); border-radius: 7px; padding: 4px 6px; }
+                .cal-editor input:focus { outline: 2px solid var(--n-accent-soft-2); border-color: var(--n-accent); }
+                .cal-editor .cal-editor-title { font-size: 14px; font-weight: 600; padding: 6px 8px; }
+                .cal-editor-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--n-faint); }
+                .cal-editor-row input[type="time"] { width: 104px; min-width: 0; }
+                .cal-editor-link { margin-left: auto; border: 0; background: none; color: var(--n-accent-text); font: inherit; font-size: 10.5px; cursor: pointer; padding: 2px 4px; border-radius: 5px; }
+                .cal-editor-link:hover { background: var(--n-accent-soft); }
+                .cal-editor-actions { display: flex; justify-content: space-between; margin-top: 2px; }
+                .cal-editor-actions button { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 7px; padding: 5px 10px; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+                .cal-editor-delete { background: none; color: var(--n-faint); }
+                .cal-editor-delete:hover { color: var(--ui-danger); background: color-mix(in srgb, var(--ui-danger) 12%, transparent); }
+                .cal-editor-done { background: var(--n-accent); color: #fff; }
                 .cal-now {
-                    position: absolute; left: 34px; right: 0; height: 2px; pointer-events: none;
+                    position: absolute; left: 34px; right: 0; height: 2px; pointer-events: none; z-index: 2;
                     background: light-dark(#ef4444, #f87171);
                 }
                 .cal-now::before {
@@ -620,9 +906,11 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                     boxSizing: "border-box",
                     padding: 12,
                     fontFamily: "var(--tt-font)",
+                    position: "relative",
                 }}
             >
-                {/* Header: title (click to zoom out), prev / today / next, delete */}
+                {renderEditor()}
+                {/* Header: title (click to zoom out), add, prev / today / next, delete */}
                 <div style={{ display: "flex", alignItems: "center", gap: 2, marginBottom: 8 }}>
                     <KindIcon kind="calendar" />
                     <button
@@ -645,6 +933,15 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                         }}
                     >
                         {headerTitle()}
+                    </button>
+                    <button
+                        className="cal-btn"
+                        aria-label="Add event"
+                        title="Add an event"
+                        onClick={() => addEvent(view === "day" || view === "week" ? toISO(cursor) : todayISO)}
+                        style={{ ...ghostButton, display: "inline-flex", alignItems: "center", color: "var(--n-accent-text)" }}
+                    >
+                        <Plus size={14} />
                     </button>
                     {view !== "agenda" && (
                         <>
@@ -741,7 +1038,10 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                                 <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: 500 }}>
                                     {next.title}
                                 </span>
-                                <span style={{ color: "var(--n-accent-text)", flexShrink: 0 }}>{relativeLabel(next.iso, todayISO)}</span>
+                                <span style={{ color: "var(--n-accent-text)", flexShrink: 0 }}>
+                                    {relativeLabel(next.iso, todayISO)}
+                                    {next.start ? `, ${formatTime(next.start)}` : ""}
+                                </span>
                             </>
                         ) : (
                             <span style={{ flex: 1 }} />

@@ -18,6 +18,8 @@ type ChecklistData = {
     description?: string;
     items?: Item[];
     dueDate?: string;
+    dueTime?: string; // "HH:MM", optional
+    dueEnd?: string; // "HH:MM", optional end time
 };
 
 function autoGrow(el: HTMLTextAreaElement) {
@@ -224,7 +226,9 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
 
                 <DueDateField
                     value={d.dueDate}
-                    onChange={(dueDate) => updateNodeData(id, { dueDate })}
+                    time={d.dueTime}
+                    end={d.dueEnd}
+                    onChange={(patch) => updateNodeData(id, patch)}
                     marginBottom={6}
                 />
 

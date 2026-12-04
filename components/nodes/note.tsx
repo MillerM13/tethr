@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { NodeResizer, useReactFlow, type NodeProps } from "@xyflow/react";
 
 import { useMemo } from "react";
-import { findDatesInText, formatDate } from "@/lib/dates";
+import { findDatesInText, formatDate, formatTimeRange } from "@/lib/dates";
 import {useOverFlowing} from "@/lib/useOverFlowing";
 import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
@@ -17,6 +17,8 @@ type NoteData = {
     title?: string;
     text?: string;
     dueDate?: string;
+    dueTime?: string; // "HH:MM", optional
+    dueEnd?: string; // "HH:MM", optional end time
     status?: string;
 };
 
@@ -32,8 +34,9 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
     const onBoard = useIsOnBoard(id);
 
     const suggestions = useMemo(
-        () => findDatesInText(`${title}\n${text}`).filter((f) => f.iso !== d.dueDate),
-        [title, text, d.dueDate]
+        // (skip anything already set as the due date and time)
+        () => findDatesInText(`${title}\n${text}`).filter((f) => !(f.iso === d.dueDate && (f.time ?? "") === (d.dueTime ?? ""))),
+        [title, text, d.dueDate, d.dueTime]
     );
 
     return (
@@ -123,7 +126,9 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
 
                 <DueDateField
                     value={d.dueDate}
-                    onChange={(dueDate) => updateNodeData(id, { dueDate })}
+                    time={d.dueTime}
+                    end={d.dueEnd}
+                    onChange={(patch) => updateNodeData(id, patch)}
                     marginBottom={8}
                 />
 
@@ -141,8 +146,8 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                     <div className="nodrag" style={{ display: "flex", flexWrap: "wrap", gap: 4, marginBottom: 8 }}>
                         {suggestions.map((s) => (
                             <button
-                                key={s.iso}
-                                onClick={() => updateNodeData(id, { dueDate: s.iso })}
+                                key={`${s.iso} ${s.time ?? ""}`}
+                                onClick={() => updateNodeData(id, { dueDate: s.iso, dueTime: s.time, dueEnd: s.end })}
                                 title={`Found "${s.text}". Put this note on the calendar.`}
                                 style={{
                                     fontSize: 10,
@@ -155,6 +160,7 @@ export default function NoteNode({ id, data, selected }: NodeProps) {
                                 }}
                             >
                                 Add {formatDate(s.iso)}
+                                {s.time ? `, ${formatTimeRange(s.time, s.end)}` : ""}
                             </button>
                         ))}
                     </div>

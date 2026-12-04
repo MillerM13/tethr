@@ -131,7 +131,7 @@ export const TEMPLATES: Template[] = [
             const board = c.add("kanban", 300, 0, { title: "Finals board" });
             c.link(study, board);
             c.link(essay, board);
-            c.add("note", 300, 420, { title: "Exam times", text: "Biology: 9am, room 204\nHistory: 1pm, main hall", dueDate: due(2) }, { width: 260, height: 160 });
+            c.add("note", 300, 420, { title: "Exam times", text: "Biology: 9am, room 204\nHistory: 1pm, main hall", dueDate: due(2), dueTime: "09:00", dueEnd: "11:00" }, { width: 260, height: 160 });
             c.add("calendar", 900, 0);
             return c.done();
         },
