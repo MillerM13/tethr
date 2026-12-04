@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
     ChevronRight,
@@ -228,15 +228,18 @@ function placeCard(hole: Rect | null, cardH: number, prefer: Side = "bottom") {
 
 export default function Guide({ onClose }: { onClose: () => void }) {
     const steps = useMemo(() => tethrSteps(), []);
+    // `index` is the step we're on (the spotlight moves to it right away); `shown` is the step
+    // the popup is showing. Changing steps fades the popup out where it is, then brings it back
+    // already in its new spot, so it's never seen half-way with the wrong text or position.
     const [index, setIndex] = useState(0);
+    const [shown, setShown] = useState(0);
     const [hole, setHole] = useState<Rect | null>(null);
-    const [cardH, setCardH] = useState(180);
     const [doneAt, setDoneAt] = useState(-1); // the interactive step whose action happened
     const [, setViewport] = useState(0); // re-render when the window resizes
     const card = useRef<HTMLDivElement>(null);
     const step = steps[index];
     const done = doneAt === index;
-    const last = index === steps.length - 1;
+    const fading = shown !== index;
 
     const go = useCallback(
         (delta: number) => {
@@ -284,14 +287,43 @@ export default function Guide({ onClose }: { onClose: () => void }) {
         return () => cancelAnimationFrame(frame);
     }, [step, onClose]);
 
-    // Keep track of the popup's height so it can sit above a target without overlapping it
+    // Swap the popup's text once it has faded out
     useEffect(() => {
-        const el = card.current;
-        if (!el) return;
-        const ro = new ResizeObserver(() => setCardH(el.offsetHeight));
-        ro.observe(el);
-        return () => ro.disconnect();
-    }, [index]);
+        if (shown === index) return;
+        const t = setTimeout(() => setShown(index), 130);
+        return () => clearTimeout(t);
+    }, [shown, index]);
+
+    // Put the popup next to what it's pointing at. Done straight on the element (before the
+    // browser draws, and again every frame) using its real height, so it's never a frame off.
+    // `force` places it exactly (a new step); otherwise it ignores wobbles of a pixel or two,
+    // like a button shrinking a little while it's pressed.
+    const placeFor = useRef<(force: boolean) => void>(() => {});
+    useLayoutEffect(() => {
+        const st = steps[shown];
+        placeFor.current = (force) => {
+            const el = card.current;
+            if (!el) return;
+            const target = st.target ? rectOf(st.target(), st.pad ?? 8) : null;
+            const p = placeCard(target, el.offsetHeight, st.side);
+            const side = p.side ?? "center";
+            if (!force && el.dataset.side === side && Math.abs(el.offsetLeft - p.left) < 3 && Math.abs(el.offsetTop - p.top) < 3) return;
+            el.style.left = `${p.left}px`;
+            el.style.top = `${p.top}px`;
+            el.style.setProperty("--arrow", `${p.arrow}px`);
+            el.dataset.side = side;
+        };
+        placeFor.current(true);
+    }, [steps, shown]);
+    // One loop for the whole tour, always using the current step (so an old step can never
+    // pull the popup back for a frame), following targets that move
+    useEffect(() => {
+        let frame = requestAnimationFrame(function loop() {
+            placeFor.current(false);
+            frame = requestAnimationFrame(loop);
+        });
+        return () => cancelAnimationFrame(frame);
+    }, []);
 
     // Interactive steps: notice when it's been done, then move on
     useEffect(() => {
@@ -330,8 +362,12 @@ export default function Guide({ onClose }: { onClose: () => void }) {
     }, [go, onClose, step, done]);
 
     const spot = hole && step.target ? hole : null;
-    const place = placeCard(spot, cardH, step.side);
     const waiting = !!step.waitFor && !done;
+    // What the popup shows
+    const cur = steps[shown];
+    const curWaiting = !!cur.waitFor && doneAt !== shown;
+    const curDone = doneAt === shown;
+    const last = shown === steps.length - 1;
     const W = typeof window === "undefined" ? 0 : window.innerWidth;
     const H = typeof window === "undefined" ? 0 : window.innerHeight;
     // Clicks are blocked everywhere except the spotlight (so interactive steps work)
@@ -347,50 +383,46 @@ export default function Guide({ onClose }: { onClose: () => void }) {
                 className={`tt-guide-hole${spot ? "" : " none"}${waiting ? " pulse" : ""}`}
                 style={{ left: s.x, top: s.y, width: s.w, height: s.h }}
             />
-            <div
-                ref={card}
-                className={`tt-guide-card${place.side ? ` from-${place.side}` : ""}${spot ? "" : " center"}`}
-                style={{ left: place.left, top: place.top, width: CARD_W, "--arrow": `${place.arrow}px` } as CSSProperties}
-            >
+            <div ref={card} className={`tt-guide-card${fading ? " fading" : ""}`} style={{ width: CARD_W }}>
                 <div className="tt-guide-progress" aria-hidden>
-                    <span style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
+                    <span style={{ width: `${((shown + 1) / steps.length) * 100}%` }} />
                 </div>
-                <div className="tt-guide-content" key={index}>
+                <div className="tt-guide-content" key={shown}>
                     <div className="tt-guide-head">
                         <span className="tt-guide-icon">
-                            <step.icon size={15} strokeWidth={2.2} />
+                            <cur.icon size={15} strokeWidth={2.2} />
                         </span>
                         <span className="tt-guide-step">
-                            {index === 0 ? "Quick tour" : last ? "Done" : `Step ${index} of ${steps.length - 2}`}
+                            {shown === 0 ? "Quick tour" : last ? "Done" : `Step ${shown} of ${steps.length - 2}`}
                         </span>
                         <button className="tt-guide-close" onClick={onClose} aria-label="Close the tour" title="Close the tour (Esc)">
                             <X size={14} />
                         </button>
                     </div>
-                    <h3>{step.title}</h3>
-                    <p>{step.body}</p>
+                    <h3>{cur.title}</h3>
+                    <p>{cur.body}</p>
                     <div className="tt-guide-actions">
-                        {index > 0 && !last ? (
+                        {shown > 0 && !last ? (
                             <button className="tt-guide-back" onClick={() => go(-1)}>
                                 Back
                             </button>
-                        ) : index === 0 ? (
+                        ) : shown === 0 ? (
                             <button className="tt-guide-back" onClick={onClose}>
                                 Not now
                             </button>
                         ) : (
                             <span />
                         )}
-                        {waiting ? (
+                        {curWaiting ? (
                             <span className="tt-guide-waiting">
-                                <span className="tt-guide-todo">{step.doThis}</span>
+                                <span className="tt-guide-todo">{cur.doThis}</span>
                                 <button onClick={() => go(1)}>Skip</button>
                             </span>
-                        ) : done ? (
+                        ) : curDone ? (
                             <span className="tt-guide-nice">Nice, that&apos;s it</span>
                         ) : (
                             <button className="tt-guide-next" onClick={() => go(1)} autoFocus>
-                                {index === 0 ? "Show me around" : last ? "Start using tethr" : "Next"}
+                                {shown === 0 ? "Show me around" : last ? "Start using tethr" : "Next"}
                                 {!last && <ChevronRight size={15} strokeWidth={2.4} />}
                             </button>
                         )}

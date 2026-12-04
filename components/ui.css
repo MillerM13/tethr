@@ -1114,20 +1114,22 @@ kbd {
     position: fixed; box-sizing: border-box; pointer-events: auto;
     color: var(--ui-text); background: var(--ui-bg); border: 1px solid var(--ui-border); border-radius: 14px;
     box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 20px 50px -14px rgba(0, 0, 0, 0.45);
-    transition: left 380ms var(--ease), top 380ms var(--ease);
+    transition: opacity 160ms ease, scale 160ms var(--ease);
     animation: tt-guide-in 260ms var(--ease);
 }
+/* Between steps: fade out in place, then reappear in the new spot */
+.tt-guide-card.fading { opacity: 0; scale: 0.98; pointer-events: none; transition-duration: 110ms; }
 @keyframes tt-guide-in { from { opacity: 0; scale: 0.97; } to { opacity: 1; scale: 1; } }
 /* The arrow: a little rotated square on the edge facing the spotlight */
 .tt-guide-card::before {
     content: ""; position: absolute; width: 11px; height: 11px; background: inherit;
     border: inherit; border-width: 1px 0 0 1px; border-radius: 2px 0 0 0; rotate: 45deg;
 }
-.tt-guide-card.from-bottom::before { top: -6.5px; left: calc(var(--arrow) - 5.5px); }
-.tt-guide-card.from-top::before { bottom: -6.5px; left: calc(var(--arrow) - 5.5px); rotate: 225deg; }
-.tt-guide-card.from-right::before { left: -6.5px; top: calc(var(--arrow) - 5.5px); rotate: -45deg; }
-.tt-guide-card.from-left::before { right: -6.5px; top: calc(var(--arrow) - 5.5px); rotate: 135deg; }
-.tt-guide-card.center::before { display: none; }
+.tt-guide-card[data-side="bottom"]::before { top: -6.5px; left: calc(var(--arrow) - 5.5px); }
+.tt-guide-card[data-side="top"]::before { bottom: -6.5px; left: calc(var(--arrow) - 5.5px); rotate: 225deg; }
+.tt-guide-card[data-side="right"]::before { left: -6.5px; top: calc(var(--arrow) - 5.5px); rotate: -45deg; }
+.tt-guide-card[data-side="left"]::before { right: -6.5px; top: calc(var(--arrow) - 5.5px); rotate: 135deg; }
+.tt-guide-card[data-side="center"]::before { display: none; }
 .tt-guide-progress { height: 3px; margin: 0 14px; border-radius: 0 0 3px 3px; overflow: hidden; background: color-mix(in srgb, var(--ui-border) 70%, transparent); }
 .tt-guide-progress span { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); transition: width 380ms var(--ease); }
 .tt-guide-content { padding: 13px 16px 14px; animation: tt-guide-fade 240ms ease; }
@@ -1147,7 +1149,7 @@ kbd {
 .tt-guide-card p { margin: 0; font-size: 13.25px; line-height: 1.55; color: var(--ui-dim); }
 .tt-guide-card p b { color: var(--ui-text); font-weight: 600; }
 .tt-guide-card kbd { font-size: 11px; }
-.tt-guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; min-height: 32px; }
+.tt-guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; height: 32px; }
 .tt-guide-actions button { font: inherit; cursor: pointer; border: 0; border-radius: 9px; }
 .tt-guide-back { padding: 7px 10px; margin-left: -6px; font-size: 13px; font-weight: 500; color: var(--ui-dim); background: none; }
 .tt-guide-back:hover { color: var(--ui-text); background: var(--ui-hover, rgba(127, 127, 127, 0.12)); }
