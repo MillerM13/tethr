@@ -369,6 +369,12 @@ kbd {
 }
 .tt-empty-hints { display: flex; gap: 18px; margin-top: 16px; font-size: 12px; }
 .tt-empty-hints span { display: inline-flex; align-items: center; gap: 4px; }
+.tt-empty-tour {
+    pointer-events: auto; margin-top: 18px; padding: 8px 16px; border: 0; border-radius: 999px; cursor: pointer;
+    font: 600 13px/1 var(--tt-font); color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 12%, transparent);
+    transition: background 120ms ease, transform 120ms ease;
+}
+.tt-empty-tour:hover { background: color-mix(in srgb, var(--ui-accent) 20%, transparent); transform: translateY(-1px); }
 
 /* ---------- Search button in the top bar ---------- */
 .tt-search {
@@ -1019,3 +1025,50 @@ kbd {
 .tt-far-sticky-text[data-size="l"] { font-size: min(calc(24 * var(--u)), 14cqw, 20cqh); -webkit-line-clamp: 3; }
 .tt-far-sticky-text[data-size="s"] { font-size: min(calc(15 * var(--u)), 8.5cqw, 12cqh); -webkit-line-clamp: 5; }
 @media (prefers-reduced-motion: reduce) { .tt-sticky { transition: none; } }
+
+/* While presenting, empty "Add due date" / "+ time" buttons are just noise */
+.tt-presenting .tt-add-date, .tt-presenting .tt-date-more { display: none !important; }
+
+/* ---------- Developer mode panel ---------- */
+.tt-dev {
+    position: fixed; top: 76px; right: 16px; z-index: 40; width: 300px; max-height: calc(100vh - 300px);
+    display: flex; flex-direction: column; overflow: hidden;
+    font-family: var(--tt-font); font-size: 12px; color: var(--ui-text);
+    background: var(--ui-glass); backdrop-filter: blur(14px);
+    border: 1px solid var(--ui-border); border-radius: 14px; box-shadow: var(--ui-shadow);
+    animation: tt-pop 160ms ease;
+}
+.tt-dev header {
+    display: flex; align-items: center; gap: 7px; padding: 10px 10px 10px 14px; flex-shrink: 0;
+    font-weight: 650; color: var(--ui-accent); border-bottom: 1px solid var(--ui-border);
+}
+.tt-dev header span { flex: 1; }
+.tt-dev header button {
+    display: inline-flex; padding: 4px; border: 0; border-radius: 6px; background: none; color: var(--ui-dim); cursor: pointer;
+}
+.tt-dev header button:hover { background: var(--ui-hover, rgba(127,127,127,0.12)); color: var(--ui-text); }
+.tt-dev section { padding: 10px 14px; border-bottom: 1px solid var(--ui-border); overflow: hidden; }
+.tt-dev section:nth-of-type(3) { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.tt-dev h4 { margin: 0 0 6px; font-size: 10px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--ui-dim); }
+.tt-dev dl { display: grid; grid-template-columns: 62px 1fr; gap: 3px 8px; margin: 0; }
+.tt-dev dt { color: var(--ui-dim); }
+.tt-dev dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.tt-dev dd small { color: var(--ui-dim); }
+.tt-dev code, .tt-dev-json, .tt-dev-log { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.tt-dev code { font-size: 11px; padding: 1px 4px; border-radius: 4px; background: var(--ui-hover, rgba(127,127,127,0.12)); }
+.tt-dev-muted { margin: 6px 0 0; color: var(--ui-dim); }
+.tt-dev-log { list-style: none; margin: 8px 0 0; padding: 0; font-size: 11px; }
+.tt-dev-log li { display: grid; grid-template-columns: 1fr auto 52px; gap: 8px; padding: 2px 0; }
+.tt-dev-log li span:last-child { text-align: right; color: var(--ui-dim); }
+.tt-dev-log li:first-child { color: var(--ui-accent); animation: tt-pop 200ms ease; }
+.tt-dev-log li.bad { color: var(--ui-danger); }
+.tt-dev-json {
+    margin: 8px 0 0; padding: 8px 10px; min-height: 0; flex: 1; overflow: auto; font-size: 10.5px; line-height: 1.45;
+    white-space: pre-wrap; word-break: break-word; border-radius: 8px;
+    color: var(--ui-text); background: color-mix(in srgb, var(--ui-text) 5%, transparent);
+}
+.tt-dev footer {
+    display: flex; flex-wrap: wrap; gap: 4px 10px; padding: 9px 14px; flex-shrink: 0;
+    font-size: 10.5px; color: var(--ui-dim);
+}
+.tt-dev footer b { font-weight: 600; color: var(--ui-text); }

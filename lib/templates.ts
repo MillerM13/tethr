@@ -1,5 +1,7 @@
 import type { Edge, Node } from "@xyflow/react";
-import { addDays, toISO } from "./dates";
+import { MONTH_NAMES, addDays, toISO } from "./dates";
+
+const MONTHS = MONTH_NAMES.map((m) => m.slice(0, 3));
 import type { CanvasData } from "./store";
 
 // Ready-made canvases. Each one is built fresh when you pick it, so every node
@@ -32,9 +34,18 @@ const item = (text: string, status: Status = "todo") => ({ id: newId(), text, st
 function canvas() {
     const nodes: Node[] = [];
     const edges: Edge[] = [];
-    const add = (type: Kind, x: number, y: number, data: Record<string, unknown> = {}, size?: { width: number; height: number }) => {
+    const add = (
+        type: Kind,
+        x: number,
+        y: number,
+        data: Record<string, unknown> = {},
+        size?: { width: number; height: number },
+        color?: string // one of the node colors from the right-click menu, as "light-dark(...)"
+    ) => {
         const id = newId();
-        nodes.push({ id, type, position: { x, y }, data, style: { ...(size ?? SIZE[type]) }, zIndex: nodes.length + 1 });
+        const style: Record<string, unknown> = { ...(size ?? SIZE[type]) };
+        if (color) style["--n-accent"] = color;
+        nodes.push({ id, type, position: { x, y }, data, style, zIndex: nodes.length + 1 });
         return id;
     };
     // Checklists and notes link into a board on its facing side
@@ -108,6 +119,90 @@ export const TEMPLATES: Template[] = [
             }, { width: 680, height: 240 });
             // A sticky on the last slide shows up with it when presenting
             c.add("sticky", 1416, 720, { text: "Questions? Ask us anything!" }, { width: 200, height: 120 });
+            return c.done();
+        },
+    },
+    {
+        id: "tour",
+        name: "Tour of tethr",
+        emoji: "👋",
+        description: "A hands-on tutorial: every kind of node explains itself and is ready to try. Press P to walk through it.",
+        // Each node is a stop on the tour (in reading order); the quick notes ride along with their node
+        build: () => {
+            const c = canvas();
+            const soon = addDays(new Date(), 7);
+            const soonText = `${MONTHS[soon.getMonth()]} ${soon.getDate()} at 3pm`;
+            c.add("note", 0, 0, {
+                title: "Welcome to tethr 👋",
+                text: "This canvas is a quick tour, and everything on it is real, so try things as you go.\n\nPress → (or Space) for the next stop, ← to go back, Esc to leave the tour.",
+                presentOrder: 0,
+            }, { width: 380, height: 300 });
+            const list = c.add("checklist", 420, 0, {
+                title: "Checklist",
+                description: "For to-dos. Try these:",
+                items: [
+                    item("Check this one off", "done"),
+                    item("Type in the box below and press Enter to add an item"),
+                    item("Add a due date (and a time) above the list"),
+                    item("Drag it around from anywhere on the node", "in-progress"),
+                ],
+                presentOrder: 1,
+            }, { width: 380, height: 300 });
+            c.add("note", 840, 0, {
+                title: "Note",
+                text: `For anything longer: ideas, meeting notes, plans.\n\nWrite a date and tethr notices it. Like this one: ${soonText}. Click the button above to put it on the calendar.`,
+                presentOrder: 2,
+            }, { width: 380, height: 300 });
+
+            const board = c.add("kanban", 0, 360, { title: "Kanban board", presentOrder: 3 }, { width: 600, height: 380 });
+            c.link(list, board);
+            c.add("sticky", 620, 360, {
+                text: "Quick notes\nPress S to drop one next to whatever you're working on. Click its tag to pin it to a node.",
+                presentOrder: 4,
+            }, { width: 220, height: 150 });
+            c.add("sticky", 620, 530, {
+                text: "This board shows the checklist it's linked to. Drag a card to another column and the checklist updates too.",
+            }, { width: 220, height: 150 });
+            c.add("calendar", 880, 360, { presentOrder: 5 }, { width: 360, height: 380 });
+            c.add("sticky", 880, 760, {
+                text: "Everything with a due date shows up here. Click + (or a time in Day view) to add an event.",
+            }, { width: 360, height: 100 });
+
+            c.add("note", 0, 900, {
+                title: "Handy shortcuts",
+                text: "N note · C checklist · S quick note\nCtrl+K search everything\nShift+T tidy up · Shift+1 fit everything\nCtrl+Z undo · P present\nZoom out to see summary cards; double-click one to fly back in.",
+                presentOrder: 6,
+            }, { width: 600, height: 240 });
+            c.add("note", 640, 900, {
+                title: "You're ready",
+                text: "Keep this canvas as a reference or delete it. Make your own from the canvas menu at the top, start blank, or pick a template.",
+                presentOrder: 7,
+            }, { width: 600, height: 240 });
+            return c.done();
+        },
+    },
+    {
+        id: "how-built",
+        name: "How tethr is built",
+        emoji: "🛠️",
+        description: "Six clean slides on what tethr runs on and how it fits together. Press P to present.",
+        // A tidy 3 x 2 grid of same-size cards that reads like a slide deck
+        build: () => {
+            const c = canvas();
+            const slides: [string, string][] = [
+                ["How tethr is built", "A quick look under the hood: what tethr runs on, how a canvas works, and how we built it as a team."],
+                ["What it runs on", "Next.js and React, written in TypeScript\nReact Flow for the canvas\nSupabase for accounts and the database\nVercel for hosting"],
+                ["The canvas", "React Flow gives us panning, zooming, dragging and links.\nEvery node is our own React component that reads and updates its own data."],
+                ["Saving", "A canvas is a list of nodes and links, saved as JSON.\nGuests save in the browser; signed-in users save to Supabase a moment after they stop typing.\nRow Level Security means you can only ever load your own canvases."],
+                ["Staying fast", "Boards and calendars only update when something they show changes, not on every drag or keystroke, so even big canvases stay smooth."],
+                ["How we worked", "Every feature on its own branch\n→ a Vercel preview link to test it\n→ merged into features for the team to try\n→ merged into main, the live site"],
+            ];
+            // Each card gets its own color, like a set of slides
+            const colors = ["#4f46e5,#818cf8", "#0284c7,#38bdf8", "#059669,#34d399", "#d97706,#fbbf24", "#e11d48,#fb7185", "#7c3aed,#a78bfa"];
+            slides.forEach(([title, text], i) => {
+                const [light, dark] = colors[i].split(",");
+                c.add("note", (i % 3) * 400, Math.floor(i / 3) * 240, { title, text, presentOrder: i }, { width: 370, height: 210 }, `light-dark(${light}, ${dark})`);
+            });
             return c.done();
         },
     },

@@ -199,6 +199,12 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                                     onChange={(v) => update("confirmDelete", v)}
                                 />
                             </Row>
+                            <Row
+                                title="Developer mode"
+                                hint="Show what's happening behind the scenes: live canvas stats, every save, and the raw data of the selected node."
+                            >
+                                <Toggle label="Developer mode" checked={settings.devMode} onChange={(v) => update("devMode", v)} />
+                            </Row>
                         </>
                     )}
 

@@ -50,7 +50,8 @@ import { PresentPanel, Presenter } from "./presentation";
 import { loadPresentOptions, slideOrder, type PresentOptions } from "@/lib/presentation";
 import { animatePositions, tidyLayout } from "@/lib/tidy";
 import TemplatePicker from "./ui/templatePicker";
-import type { Template } from "@/lib/templates";
+import { TEMPLATES, type Template } from "@/lib/templates";
+import DevPanel, { reportSave } from "./devPanel";
 import { onNodeDragStarted, onNodeDragStopped, useDragAnywhere } from "@/lib/useDragAnywhere";
 import { isValidLink, linkTargetAt, linkTo, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
@@ -115,6 +116,7 @@ type CanvasInnerProps = {
     onStartPresenting: (options: PresentOptions) => void;
     onStopPresenting: () => void;
     onNewFromTemplate: () => void;
+    onTakeTour: () => void;
 };
 
 type MenuState = { kind: "node"; id: string; x: number; y: number } | { kind: "pane"; x: number; y: number };
@@ -137,8 +139,9 @@ function CanvasInner({
                          onStartPresenting,
                          onStopPresenting,
                          onNewFromTemplate,
+                         onTakeTour,
                      }: CanvasInnerProps) {
-    const { settings } = useSettings();
+    const { settings, update: updateSetting } = useSettings();
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [loaded, setLoaded] = useState(false);
@@ -239,12 +242,15 @@ function CanvasInner({
         const json = JSON.stringify(data);
         if (json === lastJson.current) return;
         onStatus("saving");
+        const started = performance.now();
         try {
             await store.save(canvasId, data);
             lastJson.current = json;
             onStatus("saved");
+            reportSave({ at: Date.now(), bytes: json.length, ms: Math.round(performance.now() - started), where: store.kind, ok: true });
         } catch {
             onStatus("error");
+            reportSave({ at: Date.now(), bytes: json.length, ms: Math.round(performance.now() - started), where: store.kind, ok: false });
         }
     }, [store, canvasId, onStatus]);
 
@@ -549,6 +555,16 @@ function CanvasInner({
                 })}
             </div>
 
+            {settings.devMode && !presenting && (
+                <DevPanel
+                    nodes={nodes}
+                    edges={edges}
+                    storeKind={store.kind}
+                    debounceMs={store.debounceMs}
+                    onClose={() => updateSetting("devMode", false)}
+                />
+            )}
+
             {loaded && nodes.length === 0 && (
                 <div className="tt-empty">
                     <h2>Start your canvas</h2>
@@ -560,6 +576,9 @@ function CanvasInner({
                         <span><kbd>Right-click</kbd> to add anywhere</span>
                         <span><kbd>{isMac ? "⌘" : "Ctrl"}</kbd><kbd>K</kbd> to search</span>
                     </div>
+                    <button className="tt-empty-tour" onClick={onTakeTour}>
+                        New here? Take the tour →
+                    </button>
                 </div>
             )}
 
@@ -833,13 +852,13 @@ function CanvasApp() {
         }
     }
 
-    async function newFromTemplate(template: Template) {
+    async function newFromTemplate(template: Template, hint?: string) {
         setTemplatesOpen(false);
         try {
             const info = await store.create(template.name, template.build());
             setCanvases((list) => [...list, info]);
             switchTo(info.id);
-            toast(`Created "${template.name}"`);
+            toast(`Created "${template.name}"${hint ? ` · ${hint}` : ""}`);
         } catch (err) {
             toast(errorMessage(err));
         }
@@ -950,6 +969,7 @@ function CanvasApp() {
                         onStartPresenting={startPresenting}
                         onStopPresenting={() => setPresenting(null)}
                         onNewFromTemplate={() => setTemplatesOpen(true)}
+                        onTakeTour={() => void newFromTemplate(TEMPLATES.find((t) => t.id === "tour")!, "press P to start the tour")}
                     />
                 </ReactFlowProvider>
             ) : (

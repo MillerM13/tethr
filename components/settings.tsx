@@ -17,6 +17,7 @@ export type Settings = {
     snapToGrid: boolean;
     wheel: "auto" | "zoom" | "pan";
     confirmDelete: boolean;
+    devMode: boolean;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -26,6 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
     snapToGrid: false,
     wheel: "auto",
     confirmDelete: true,
+    devMode: false,
 };
 
 type SettingsApi = {
