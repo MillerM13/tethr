@@ -24,6 +24,7 @@ import { useNodeScale } from "@/lib/useNodeScale";
 import { useDeleteNode } from "@/components/ui/useDeleteNode";
 import { useFlyTo } from "@/lib/useFlyTo";
 import { itemStatus } from "./status";
+import { DatePicker, TimePicker } from "@/components/ui/pickers";
 import FarCard, { DateTile, KindIcon } from "./farCard";
 
 type View = "agenda" | "year" | "month" | "week" | "day";
@@ -746,37 +747,35 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                         onChange={(e) => updateEvent(ref, { title: e.target.value })}
                     />
                     <div className="cal-editor-row">
-                        <input
-                            type="date"
-                            value={ev.date}
-                            aria-label="Date"
-                            onChange={(e) => e.target.value && updateEvent(ref, { date: e.target.value })}
-                        />
+                        <DatePicker className="cal-editor-pick" value={ev.date} ariaLabel="Date" tone={false} onChange={(iso) => iso && updateEvent(ref, { date: iso })} />
                     </div>
                     <div className="cal-editor-row">
-                        <input
-                            type="time"
-                            value={ev.start ?? ""}
-                            aria-label="Starts"
-                            onChange={(e) => {
-                                const start = e.target.value || undefined;
+                        <TimePicker
+                            className="cal-editor-pick"
+                            value={ev.start}
+                            placeholder="All day"
+                            ariaLabel="Starts"
+                            clearLabel="All day"
+                            onChange={(start) => {
                                 // Keep the same length when moving the start
                                 const len = ev.start && ev.end ? timeToMinutes(ev.end) - timeToMinutes(ev.start) : 60;
                                 updateEvent(ref, { start, end: start ? minutesToTime(timeToMinutes(start) + len) : undefined });
                             }}
                         />
-                        <span>–</span>
-                        <input
-                            type="time"
-                            value={ev.end ?? ""}
-                            aria-label="Ends"
-                            disabled={!ev.start}
-                            onChange={(e) => updateEvent(ref, { end: e.target.value && ev.start && e.target.value > ev.start ? e.target.value : undefined })}
-                        />
                         {ev.start && (
-                            <button className="cal-editor-link" onClick={() => updateEvent(ref, { start: undefined, end: undefined })}>
-                                All day
-                            </button>
+                            <>
+                                <span>–</span>
+                                <TimePicker
+                                    className="cal-editor-pick"
+                                    value={ev.end}
+                                    after={ev.start}
+                                    icon={null}
+                                    placeholder="End"
+                                    ariaLabel="Ends"
+                                    clearLabel="No end time"
+                                    onChange={(end) => updateEvent(ref, { end })}
+                                />
+                            </>
                         )}
                     </div>
                     <div className="cal-editor-actions">
@@ -870,7 +869,7 @@ export default function CalendarNode({ id, selected }: NodeProps) {
                 .cal-editor input:focus { outline: 2px solid var(--n-accent-soft-2); border-color: var(--n-accent); }
                 .cal-editor .cal-editor-title { font-size: 14px; font-weight: 600; padding: 6px 8px; }
                 .cal-editor-row { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--n-faint); }
-                .cal-editor-row input[type="time"] { width: 104px; min-width: 0; }
+                .cal-editor-pick { padding: 5px 8px; font-size: 11.5px; border-radius: 7px; }
                 .cal-editor-link { margin-left: auto; border: 0; background: none; color: var(--n-accent-text); font: inherit; font-size: 10.5px; cursor: pointer; padding: 2px 4px; border-radius: 5px; }
                 .cal-editor-link:hover { background: var(--n-accent-soft); }
                 .cal-editor-actions { display: flex; justify-content: space-between; margin-top: 2px; }

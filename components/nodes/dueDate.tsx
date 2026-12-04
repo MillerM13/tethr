@@ -1,23 +1,14 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
 import { CalendarPlus, Clock, X } from "lucide-react";
+import { DatePicker, TimePicker } from "@/components/ui/pickers";
+import { minutesToTime, timeToMinutes } from "@/lib/dates";
 
 export type DuePatch = { dueDate?: string; dueTime?: string; dueEnd?: string };
 
-// Opens the browser's own picker for a date or time field, where allowed
-function openPicker(el: HTMLInputElement | null) {
-    el?.focus();
-    try {
-        el?.showPicker();
-    } catch {
-        // Some browsers only allow the picker on a direct click; the field is focused either way
-    }
-}
-
 // An optional due date, with an optional time (and end time, for things like a 7–9 meeting).
 // Until you add one, it's just a small "Add due date" button, so checklists and notes without
-// a deadline stay clean. Once there's a date, "+ time" adds a time, then "+ end" an end time.
-// The × removes everything.
+// a deadline stay clean. Each part opens tethr's own picker, where you can click or type
+// ("fri", "dec 12", "5pm"). The × removes everything.
 export default function DueDateField({
     value,
     time,
@@ -31,82 +22,60 @@ export default function DueDateField({
     onChange: (patch: DuePatch) => void;
     marginBottom?: number;
 }) {
-    const [adding, setAdding] = useState<"date" | "time" | "end" | null>(null);
-    const dateInput = useRef<HTMLInputElement>(null);
-    const timeInput = useRef<HTMLInputElement>(null);
-    const endInput = useRef<HTMLInputElement>(null);
-
-    // Open the right picker as soon as its field appears
-    useEffect(() => {
-        if (adding === "date" && !value) openPicker(dateInput.current);
-        if (adding === "time" && !time) openPicker(timeInput.current);
-        if (adding === "end" && !end) openPicker(endInput.current);
-    }, [adding, value, time, end]);
-
-    if (!value && adding !== "date") {
+    if (!value) {
         return (
-            <button className="nodrag tt-add-date" style={{ marginBottom }} onClick={() => setAdding("date")}>
-                <CalendarPlus size={11} />
-                Add due date
-            </button>
+            <span className="tt-date-row" style={{ marginBottom }}>
+                <DatePicker
+                    className="tt-due-chip tt-add-date"
+                    icon={<CalendarPlus size="1.2em" />}
+                    placeholder="Add due date"
+                    ariaLabel="Due date"
+                    onChange={(iso) => iso && onChange({ dueDate: iso })}
+                />
+            </span>
         );
     }
 
-    const showTime = !!time || adding === "time" || adding === "end";
-    const showEnd = !!end || adding === "end";
-
     return (
         <span className="tt-date-row" style={{ marginBottom }}>
-            <input
-                ref={dateInput}
-                type="date"
-                className="nodrag tt-date-input"
-                value={value ?? ""}
-                onChange={(e) => onChange({ dueDate: e.target.value || undefined })}
-                aria-label="Due date"
+            <DatePicker className="tt-due-chip" value={value} ariaLabel="Due date" onChange={(iso) => iso && onChange({ dueDate: iso })} />
+            <TimePicker
+                className={`tt-due-chip${time ? "" : " tt-date-more"}`}
+                value={time}
+                icon={time ? undefined : <Clock size="1.1em" />}
+                placeholder="time"
+                ariaLabel="Time"
+                clearLabel="No time"
+                // Moving the time keeps the same length if there's an end time
+                onChange={(t) => {
+                    if (!t) return onChange({ dueTime: undefined, dueEnd: undefined });
+                    if (time && end) {
+                        const newEnd = timeToMinutes(t) + timeToMinutes(end) - timeToMinutes(time);
+                        return onChange({ dueTime: t, dueEnd: newEnd < 24 * 60 ? minutesToTime(newEnd) : undefined });
+                    }
+                    onChange({ dueTime: t });
+                }}
             />
-            {value && !showTime && (
-                <button className="nodrag tt-date-more" onClick={() => setAdding("time")} title="Add a time">
-                    <Clock size={10} /> time
-                </button>
-            )}
-            {value && showTime && (
-                <input
-                    ref={timeInput}
-                    type="time"
-                    className="nodrag tt-date-input tt-time-input"
-                    value={time ?? ""}
-                    onChange={(e) => onChange({ dueTime: e.target.value || undefined, ...(e.target.value ? {} : { dueEnd: undefined }) })}
-                    aria-label="Time"
-                />
-            )}
-            {value && time && !showEnd && (
-                <button className="nodrag tt-date-more" onClick={() => setAdding("end")} title="Add an end time">
-                    + end
-                </button>
-            )}
-            {value && time && showEnd && (
+            {time && (
                 <>
-                    <span className="tt-date-dash">–</span>
-                    <input
-                        ref={endInput}
-                        type="time"
-                        className="nodrag tt-date-input tt-time-input"
-                        value={end ?? ""}
-                        min={time}
-                        onChange={(e) => onChange({ dueEnd: e.target.value && e.target.value > time ? e.target.value : undefined })}
-                        aria-label="End time"
+                    {end && <span className="tt-date-dash">–</span>}
+                    <TimePicker
+                        className={`tt-due-chip${end ? "" : " tt-date-more"}`}
+                        value={end}
+                        after={time}
+                        icon={null}
+                        placeholder="+ end"
+                        ariaLabel="End time"
+                        clearLabel="No end time"
+                        onChange={(t) => onChange({ dueEnd: t })}
                     />
                 </>
             )}
             <button
                 className="nodrag tt-date-clear"
-                onClick={() => {
-                    onChange({ dueDate: undefined, dueTime: undefined, dueEnd: undefined });
-                    setAdding(null);
-                }}
-                aria-label={value ? "Remove due date" : "Cancel"}
-                title={value ? "Remove due date" : "Cancel"}
+                onClick={() => onChange({ dueDate: undefined, dueTime: undefined, dueEnd: undefined })}
+                aria-label="Remove due date"
+                title="Remove due date"
             >
                 <X size={10} />
             </button>

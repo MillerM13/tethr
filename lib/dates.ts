@@ -180,3 +180,82 @@ export function findDatesInText(text: string, today: Date = new Date()): FoundDa
     // In the order they appear in the text
     return found.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
 }
+// ---------- Typing a date or time into a picker ----------
+
+const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+// What someone might type into a date box: "today", "tmr", "fri", "next tue", "in 3 days",
+// "next week", "15" (the 15th), or anything findDatesInText understands ("dec 12", "12/5").
+export function parseDateInput(raw: string, today: Date = new Date()): string | null {
+    const text = raw.trim().toLowerCase().replace(/\s+/g, " ");
+    if (!text) return null;
+    const base = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    if (/^(today|tod|now)$/.test(text)) return toISO(base);
+    if (/^(tomorrow|tmr|tmrw|tom|tomo)$/.test(text)) return toISO(addDays(base, 1));
+    if (/^(yesterday|yday)$/.test(text)) return toISO(addDays(base, -1));
+    if (/^next week$/.test(text)) return toISO(addDays(base, ((8 - base.getDay()) % 7) || 7)); // next Monday
+    const inDays = text.match(/^(?:in )?\+?(\d{1,3}) ?(d|day|days|w|wk|week|weeks)$/);
+    if (inDays) return toISO(addDays(base, Number(inDays[1]) * (inDays[2].startsWith("w") ? 7 : 1)));
+    const weekday = text.match(/^(next |this )?([a-z]{3})[a-z]*$/);
+    if (weekday && WEEKDAY_KEYS.includes(weekday[2])) {
+        // "fri" is the coming Friday (a week out if today is Friday); "next fri" is the one after that
+        const ahead = ((WEEKDAY_KEYS.indexOf(weekday[2]) - base.getDay() + 7) % 7 || 7) + (weekday[1] === "next " ? 7 : 0);
+        return toISO(addDays(base, ahead));
+    }
+    const dayOnly = text.match(/^(\d{1,2})(?:st|nd|rd|th)?$/);
+    if (dayOnly) {
+        const d = Number(dayOnly[1]);
+        for (let i = 0; i < 2; i++) {
+            const candidate = new Date(base.getFullYear(), base.getMonth() + i, d);
+            if (candidate.getDate() === d && candidate >= base) return toISO(candidate);
+        }
+        return null;
+    }
+    const found = findDatesInText(raw, today);
+    return found.length ? found[0].iso : null;
+}
+
+// What someone might type into a time box: "5pm", "5:30 p", "17:30", "930", "9", "noon".
+// A bare hour without am/pm guesses the usual one: 7–11 morning, 12 noon, 1–6 afternoon.
+export function parseTimeInput(raw: string): string | null {
+    const text = raw.trim().toLowerCase().replace(/\./g, "").replace(/\s+/g, "");
+    if (!text) return null;
+    if (text === "noon" || text === "midday") return "12:00";
+    if (text === "midnight") return "00:00";
+    const m = text.match(/^(\d{1,2})(?::?(\d{2}))?(a|am|p|pm)?$/);
+    if (!m) return null;
+    let h = Number(m[1]);
+    const min = m[2] ? Number(m[2]) : 0;
+    if (min > 59) return null;
+    const mer = m[3]?.[0];
+    if (mer) {
+        if (h < 1 || h > 12) return null;
+        h = (h % 12) + (mer === "p" ? 12 : 0);
+    } else {
+        if (h > 23) return null;
+        if (m[1].length === 1 || (h >= 10 && h <= 12)) {
+            if (h >= 1 && h <= 6) h += 12; // "5" means 5 PM
+        }
+    }
+    return minutesToTime(h * 60 + min);
+}
+
+// "Today", "Tomorrow", "Fri, Dec 5", or "Dec 5, 2027" for another year
+export function formatDateShort(iso: string, today: Date = new Date()): string {
+    const d = fromISO(iso);
+    const base = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const diff = Math.round((d.getTime() - base.getTime()) / 86400000);
+    if (diff === 0) return "Today";
+    if (diff === 1) return "Tomorrow";
+    if (diff === -1) return "Yesterday";
+    if (d.getFullYear() !== base.getFullYear()) return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+    return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+}
+
+// "45 min", "1 hr", "1 hr 30 min"
+export function formatDuration(minutes: number): string {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    if (!h) return `${m} min`;
+    return m ? `${h} hr ${m} min` : `${h} hr`;
+}
