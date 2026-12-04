@@ -54,7 +54,7 @@ import type { Template } from "@/lib/templates";
 import DevPanel, { reportSave } from "./devPanel";
 import Guide from "./guide";
 import { onNodeDragStarted, onNodeDragStopped, useDragAnywhere } from "@/lib/useDragAnywhere";
-import { isValidLink, linkTargetAt, linkTo, normalizeLinks, sidesFor } from "@/components/nodes/links";
+import { LinkEdge, LinkLine, isValidLink, linkTargetAt, linkTo, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
 import { describeNode } from "@/lib/nodeText";
 import { useFromNodes } from "@/lib/useFromNodes";
@@ -86,6 +86,9 @@ const nodeTypes = {
     kanban: KanbanNode,
     sticky: StickyNode,
 };
+
+// Every link (old saved ones included) is drawn by LinkEdge
+const edgeTypes = { default: LinkEdge };
 
 // Must be a constant: a new object on every render would overwrite any
 // fitView() that's in progress (that broke "Zoom to node")
@@ -593,6 +596,8 @@ function CanvasInner({
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
                 onConnectEnd={onConnectEnd}
+                edgeTypes={edgeTypes}
+                connectionLineComponent={LinkLine}
                 nodeTypes={nodeTypes}
                 defaultEdgeOptions={{ style: { stroke: "#6366f1", strokeWidth: 2 } }}
                 minZoom={0.1}

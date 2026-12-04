@@ -1,13 +1,18 @@
 "use client";
 import { useMemo } from "react";
 import {
+    BaseEdge,
     Handle,
     Position,
+    getBezierPath,
     useConnection,
     useInternalNode,
     useNodeConnections,
     useNodeId,
+    useNodesStore,
+    type ConnectionLineComponentProps,
     type Edge,
+    type EdgeProps,
     type InternalNode,
     type Node,
     type XYPosition,
@@ -91,6 +96,102 @@ export function BoardHandles() {
             <Handle type="target" position={Position.Left} id="l" className="tt-handle" />
             <Handle type="target" position={Position.Right} id="r" className="tt-handle" />
         </>
+    );
+}
+
+// ---------- Drawing links ----------
+// A link is drawn from the nodes' real outlines (not from where the little dots
+// were last measured), on the sides that face each other right now. So it always
+// touches both nodes exactly, and moving a node swaps sides live instead of the
+// line looping around it.
+
+type Box = { x: number; y: number; w: number; h: number };
+
+function boxOf(n: InternalNode): Box {
+    const { x, y } = n.internals.positionAbsolute;
+    return { x, y, w: n.measured?.width ?? 0, h: n.measured?.height ?? 0 };
+}
+
+const OPPOSITE = { [Position.Left]: Position.Right, [Position.Right]: Position.Left, [Position.Top]: Position.Bottom, [Position.Bottom]: Position.Top };
+
+// Where a line between two boxes should leave `a` and arrive at `b`
+export function facingSides(a: Box, b: Box) {
+    const across = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w)); // space between them side to side
+    const down = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h)); // space between them top to bottom
+    const acx = a.x + a.w / 2;
+    const acy = a.y + a.h / 2;
+    const bcx = b.x + b.w / 2;
+    const bcy = b.y + b.h / 2;
+    // Mostly side by side (the usual case): left and right edges, like the dots
+    if (!(down > 0 && across < 24)) {
+        const aRight = acx <= bcx;
+        return {
+            sx: aRight ? a.x + a.w : a.x,
+            sy: acy,
+            sPos: aRight ? Position.Right : Position.Left,
+            tx: aRight ? b.x : b.x + b.w,
+            ty: bcy,
+            tPos: aRight ? Position.Left : Position.Right,
+        };
+    }
+    // Stacked above each other: bottom of the upper one to the top of the lower one
+    const aAbove = acy <= bcy;
+    return {
+        sx: acx,
+        sy: aAbove ? a.y + a.h : a.y,
+        sPos: aAbove ? Position.Bottom : Position.Top,
+        tx: bcx,
+        ty: aAbove ? b.y : b.y + b.h,
+        tPos: aAbove ? Position.Top : Position.Bottom,
+    };
+}
+
+function pathBetween(a: Box, b: Box) {
+    const f = facingSides(a, b);
+    const [path] = getBezierPath({
+        sourceX: f.sx,
+        sourceY: f.sy,
+        sourcePosition: f.sPos,
+        targetX: f.tx,
+        targetY: f.ty,
+        targetPosition: f.tPos,
+    });
+    return path;
+}
+
+// Every link on the canvas
+export function LinkEdge({ id, source, target, style, markerEnd }: EdgeProps) {
+    const s = useInternalNode(source);
+    const t = useInternalNode(target);
+    if (!s || !t) return null;
+    return <BaseEdge id={id} path={pathBetween(boxOf(s), boxOf(t))} style={style} markerEnd={markerEnd} interactionWidth={22} />;
+}
+
+// The line while you're dragging a new link: it leaves the side facing your
+// pointer, and once it's over something it can link to it snaps to exactly the
+// line you'll get when you let go (so nothing jumps on drop)
+export function LinkLine({ fromNode, fromHandle, pointer }: ConnectionLineComponentProps) {
+    const lookup = useNodesStore((st) => st.nodeLookup);
+    const target = linkTargetAt(pointer, fromNode, fromHandle.type, [...lookup.values()]);
+    const from = boxOf(fromNode);
+    const path = target
+        ? pathBetween(from, boxOf(target))
+        : (() => {
+              const f = facingSides(from, { x: pointer.x, y: pointer.y, w: 0, h: 0 });
+              return getBezierPath({
+                  sourceX: f.sx,
+                  sourceY: f.sy,
+                  sourcePosition: f.sPos,
+                  targetX: pointer.x,
+                  targetY: pointer.y,
+                  targetPosition: OPPOSITE[f.sPos],
+              })[0];
+          })();
+    return (
+        <g className={`tt-link-line${target ? " snapped" : ""}`}>
+            <path d={path} fill="none" />
+            {!target && <circle cx={pointer.x} cy={pointer.y} r={4} />}
+        </g>
     );
 }
 

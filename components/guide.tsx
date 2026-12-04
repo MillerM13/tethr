@@ -1,7 +1,26 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import {
+    ChevronRight,
+    Cloud,
+    Layers,
+    Link2,
+    ListChecks,
+    Map as MapIcon,
+    MousePointerClick,
+    Move,
+    PartyPopper,
+    Plus,
+    Presentation,
+    Search,
+    Settings,
+    Sparkles,
+    StickyNote,
+    X,
+    ZoomIn,
+    type LucideIcon,
+} from "lucide-react";
 
 // A guided tour: the screen dims, a spotlight slides to each part of the app, and a
 // popup with an arrow explains it. Some steps wait for you to try the thing (like adding
@@ -11,7 +30,9 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Side = "top" | "bottom" | "left" | "right";
 
 export type GuideStep = {
+    icon: LucideIcon;
     target?: () => Element | null | undefined; // nothing = a centered card
+    rootClass?: string; // added to the page during this step (e.g. to show the link dots)
     title: string;
     body: ReactNode;
     side?: Side; // preferred side for the popup (flips if there's no room)
@@ -36,25 +57,29 @@ function tethrSteps(): GuideStep[] {
     let checklistsBefore = 0;
     return [
         {
-            title: "Welcome to tethr 👋",
+            icon: Sparkles,
+            title: "Welcome to tethr",
             body: "A canvas for checklists, notes, calendars and boards. This quick tour shows you where everything is. It takes about a minute.",
         },
         {
+            icon: Plus,
             target: $(".tt-dock"),
             side: "top",
             title: "Add things from here",
             body: "Checklists, notes, calendars, kanban boards and quick notes. You can also right-click anywhere on the canvas to add something right there.",
         },
         {
+            icon: MousePointerClick,
             target: dockButton("Checklist"),
             side: "top",
             title: "Try it: add a checklist",
             body: "Click Checklist to drop one onto the canvas.",
-            doThis: "Click Checklist",
+            doThis: "Click Checklist below",
             onEnter: () => (checklistsBefore = count(".react-flow__node-checklist")),
             waitFor: () => count(".react-flow__node-checklist") > checklistsBefore,
         },
         {
+            icon: ListChecks,
             target: () => [...document.querySelectorAll(".react-flow__node-checklist")].at(-1),
             side: "right",
             pad: 10,
@@ -66,6 +91,8 @@ function tethrSteps(): GuideStep[] {
             ),
         },
         {
+            icon: Link2,
+            rootClass: "tt-guide-show-dots",
             target: () => [...document.querySelectorAll(".react-flow__node-checklist .react-flow__handle-right")].at(-1),
             side: "right",
             pad: 12,
@@ -73,6 +100,7 @@ function tethrSteps(): GuideStep[] {
             body: "Hover a checklist or note to see these dots. Drag from one and let go anywhere on a kanban board: its items become cards you can move between columns.",
         },
         {
+            icon: StickyNote,
             target: dockButton("Quick note"),
             side: "top",
             title: "Quick notes",
@@ -83,6 +111,7 @@ function tethrSteps(): GuideStep[] {
             ),
         },
         {
+            icon: Move,
             title: "Getting around",
             body: (
                 <>
@@ -91,18 +120,21 @@ function tethrSteps(): GuideStep[] {
             ),
         },
         {
+            icon: ZoomIn,
             target: $(".react-flow__controls"),
             side: "right",
             title: "Zoom controls",
             body: "Zoom in and out, see the zoom level, fit everything on screen, or lock every node in place.",
         },
         {
+            icon: MapIcon,
             target: $(".react-flow__minimap"),
             side: "left",
             title: "Minimap",
             body: "The whole canvas at a glance. Click anywhere on it to fly there.",
         },
         {
+            icon: Search,
             target: $(".tt-search"),
             side: "bottom",
             title: "Search everything",
@@ -113,6 +145,7 @@ function tethrSteps(): GuideStep[] {
             ),
         },
         {
+            icon: Presentation,
             target: $(".tt-present-split"),
             side: "bottom",
             title: "Present",
@@ -123,25 +156,29 @@ function tethrSteps(): GuideStep[] {
             ),
         },
         {
+            icon: Layers,
             target: $(".tt-chip"),
             side: "bottom",
             title: "Your canvases",
             body: "Switch between canvases, make a new one, or start from a template.",
         },
         {
+            icon: Cloud,
             target: () => document.querySelector(".tt-status") ?? document.querySelector(".tt-topbar .tt-btn-primary"),
             side: "bottom",
             title: "Saving",
             body: "Everything saves by itself as you work. Sign in to keep your canvases in your account and open them anywhere.",
         },
         {
+            icon: Settings,
             target: $(".tt-topbar button[aria-label='Settings']"),
             side: "bottom",
             title: "Settings",
             body: "Theme, background, scrolling, and Developer mode, which shows what tethr is doing behind the scenes.",
         },
         {
-            title: "You're all set 🎉",
+            icon: PartyPopper,
+            title: "You're all set",
             body: (
                 <>
                     Handy keys: <kbd>N</kbd> note, <kbd>C</kbd> checklist, <kbd>S</kbd> quick note, <kbd>Shift</kbd>+<kbd>T</kbd> tidy up, <kbd>{mod}</kbd>+<kbd>Z</kbd> undo. You can take this tour again anytime from <kbd>{mod}</kbd>+<kbd>K</kbd>.
@@ -195,6 +232,7 @@ export default function Guide({ onClose }: { onClose: () => void }) {
     const [hole, setHole] = useState<Rect | null>(null);
     const [cardH, setCardH] = useState(180);
     const [doneAt, setDoneAt] = useState(-1); // the interactive step whose action happened
+    const [, setViewport] = useState(0); // re-render when the window resizes
     const card = useRef<HTMLDivElement>(null);
     const step = steps[index];
     const done = doneAt === index;
@@ -216,7 +254,17 @@ export default function Guide({ onClose }: { onClose: () => void }) {
     // Entering a step
     useEffect(() => {
         step.onEnter?.();
+        if (!step.rootClass) return;
+        const root = document.documentElement;
+        root.classList.add(step.rootClass);
+        return () => root.classList.remove(step.rootClass!);
     }, [step]);
+
+    useEffect(() => {
+        const onResize = () => setViewport((v) => v + 1);
+        window.addEventListener("resize", onResize);
+        return () => window.removeEventListener("resize", onResize);
+    }, []);
 
     // Follow the target as things move (a new node animating in, the window resizing...)
     useEffect(() => {
@@ -259,16 +307,21 @@ export default function Guide({ onClose }: { onClose: () => void }) {
         return () => clearTimeout(t);
     }, [done, go]);
 
-    // Keys: → / Enter next, ← back, Esc closes (not while typing)
+    // Keys: → / Enter next, ← back, Esc closes (not while typing in a node)
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if ((e.target as HTMLElement | null)?.closest("input, textarea, [contenteditable='true']")) return;
+            const el = e.target as HTMLElement | null;
+            if (el?.closest("input, textarea, [contenteditable='true']")) return;
+            // Keys pressed on the tour itself never reach the canvas (no Backspace deleting a node)
+            const inTour = !!el?.closest(".tt-guide");
             if (e.key === "Escape") onClose();
-            else if (e.key === "ArrowRight" || e.key === "Enter") {
-                if (step.waitFor && !done) return;
-                go(1);
+            else if (e.key === "ArrowRight" || (e.key === "Enter" && !el?.closest("button"))) {
+                if (!(step.waitFor && !done)) go(1);
             } else if (e.key === "ArrowLeft") go(-1);
-            else return;
+            else {
+                if (inTour) e.stopPropagation();
+                return;
+            }
             e.preventDefault();
             e.stopPropagation();
         };
@@ -296,43 +349,52 @@ export default function Guide({ onClose }: { onClose: () => void }) {
             />
             <div
                 ref={card}
-                key={index}
-                className={`tt-guide-card${place.side ? ` from-${place.side}` : ""}`}
+                className={`tt-guide-card${place.side ? ` from-${place.side}` : ""}${spot ? "" : " center"}`}
                 style={{ left: place.left, top: place.top, width: CARD_W, "--arrow": `${place.arrow}px` } as CSSProperties}
             >
-                <button className="tt-guide-close" onClick={onClose} aria-label="Close the tour" title="Close the tour">
-                    <X size={14} />
-                </button>
-                <div className="tt-guide-step">
-                    {index + 1} of {steps.length}
+                <div className="tt-guide-progress" aria-hidden>
+                    <span style={{ width: `${((index + 1) / steps.length) * 100}%` }} />
                 </div>
-                <h3>{step.title}</h3>
-                <p>{step.body}</p>
-                <div className="tt-guide-dots" aria-hidden>
-                    {steps.map((_, i) => (
-                        <span key={i} className={i === index ? "on" : i < index ? "past" : ""} />
-                    ))}
-                </div>
-                <div className="tt-guide-actions">
-                    {index > 0 && !last ? (
-                        <button className="tt-guide-back" onClick={() => go(-1)}>
-                            Back
-                        </button>
-                    ) : (
-                        <span />
-                    )}
-                    {waiting ? (
-                        <span className="tt-guide-waiting">
-                            {step.doThis}
-                            <button onClick={() => go(1)}>Skip</button>
+                <div className="tt-guide-content" key={index}>
+                    <div className="tt-guide-head">
+                        <span className="tt-guide-icon">
+                            <step.icon size={15} strokeWidth={2.2} />
                         </span>
-                    ) : done ? (
-                        <span className="tt-guide-nice">Nice! ✓</span>
-                    ) : (
-                        <button className="tt-guide-next" onClick={() => go(1)} autoFocus>
-                            {index === 0 ? "Show me around" : last ? "Start using tethr" : "Next"}
+                        <span className="tt-guide-step">
+                            {index === 0 ? "Quick tour" : last ? "Done" : `Step ${index} of ${steps.length - 2}`}
+                        </span>
+                        <button className="tt-guide-close" onClick={onClose} aria-label="Close the tour" title="Close the tour (Esc)">
+                            <X size={14} />
                         </button>
-                    )}
+                    </div>
+                    <h3>{step.title}</h3>
+                    <p>{step.body}</p>
+                    <div className="tt-guide-actions">
+                        {index > 0 && !last ? (
+                            <button className="tt-guide-back" onClick={() => go(-1)}>
+                                Back
+                            </button>
+                        ) : index === 0 ? (
+                            <button className="tt-guide-back" onClick={onClose}>
+                                Not now
+                            </button>
+                        ) : (
+                            <span />
+                        )}
+                        {waiting ? (
+                            <span className="tt-guide-waiting">
+                                <span className="tt-guide-todo">{step.doThis}</span>
+                                <button onClick={() => go(1)}>Skip</button>
+                            </span>
+                        ) : done ? (
+                            <span className="tt-guide-nice">Nice, that&apos;s it</span>
+                        ) : (
+                            <button className="tt-guide-next" onClick={() => go(1)} autoFocus>
+                                {index === 0 ? "Show me around" : last ? "Start using tethr" : "Next"}
+                                {!last && <ChevronRight size={15} strokeWidth={2.4} />}
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>,

@@ -155,6 +155,15 @@
 .tt-menu-check.on { color: var(--ui-accent); }
 .tt-menu-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tt-menu-divider { height: 1px; margin: 6px 4px; background: var(--ui-border); }
+.tt-menu-count { margin-left: 6px; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.tt-menu-scroll {
+    /* Leaves room for the actions under the list, even on short windows */
+    max-height: max(140px, min(440px, calc(100dvh - 290px)));
+    margin: 0 -6px; padding: 0 6px; overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--ui-dim) 45%, transparent) transparent;
+}
+.tt-menu-scroll::-webkit-scrollbar { width: 8px; }
+.tt-menu-scroll::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 8px; background: color-mix(in srgb, var(--ui-dim) 45%, transparent) padding-box; }
 
 /* ---------- Bottom toolbar ---------- */
 .tt-dock {
@@ -513,6 +522,8 @@ kbd {
 
 /* ---------- Connection dots (show on hover) ---------- */
 .react-flow__handle.tt-handle {
+    /* Above the node's resize edges, so grabbing a dot always starts a link */
+    z-index: 6;
     width: 10px; height: 10px; min-width: 0; min-height: 0;
     background: var(--n-bg); border: 2px solid var(--n-accent);
     opacity: 0; transition: opacity 120ms ease, transform 120ms ease;
@@ -532,6 +543,10 @@ kbd {
     box-shadow: 0 0 0 6px var(--n-accent-soft-2);
 }
 .react-flow__edge-path { stroke-width: 2; }
+/* The line while dragging a new link: dashed until it's over something it can link to */
+.tt-link-line path { stroke: var(--ui-accent); stroke-width: 2; stroke-dasharray: 6 5; stroke-linecap: round; }
+.tt-link-line.snapped path { stroke-dasharray: none; }
+.tt-link-line circle { fill: var(--ui-accent); }
 .react-flow__edge.selected .react-flow__edge-path,
 .react-flow__edge:hover .react-flow__edge-path { stroke: var(--ui-accent) !important; stroke-width: 3; }
 
@@ -1074,60 +1089,84 @@ kbd {
 .tt-dev footer b { font-weight: 600; color: var(--ui-text); }
 
 /* ---------- Guided tour ---------- */
-.tt-guide { --dim: light-dark(rgba(12, 14, 24, 0.55), rgba(0, 0, 0, 0.66)); position: fixed; inset: 0; z-index: 1000; pointer-events: none; font-family: var(--tt-font); }
+.tt-guide {
+    --dim: light-dark(rgba(15, 17, 28, 0.5), rgba(0, 0, 0, 0.62));
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    position: fixed; inset: 0; z-index: 1000; pointer-events: none; font-family: var(--tt-font);
+}
 /* Invisible blockers around the spotlight: clicks only reach what's highlighted */
 .tt-guide-block { position: fixed; pointer-events: auto; }
 .tt-guide-hole {
     position: fixed; border-radius: 14px; pointer-events: none;
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--ui-accent) 70%, transparent), 0 0 0 9999px var(--dim);
-    transition: left 320ms cubic-bezier(0.2, 0.9, 0.3, 1), top 320ms cubic-bezier(0.2, 0.9, 0.3, 1),
-        width 320ms cubic-bezier(0.2, 0.9, 0.3, 1), height 320ms cubic-bezier(0.2, 0.9, 0.3, 1);
+    box-shadow: 0 0 0 2px var(--ui-accent), 0 0 0 7px color-mix(in srgb, var(--ui-accent) 18%, transparent), 0 0 0 9999px var(--dim);
+    transition: left 380ms var(--ease), top 380ms var(--ease), width 380ms var(--ease), height 380ms var(--ease), box-shadow 300ms ease;
 }
 .tt-guide-hole.none { box-shadow: 0 0 0 9999px var(--dim); }
-.tt-guide-hole.pulse { animation: tt-guide-pulse 1.4s ease-in-out infinite; }
+.tt-guide-hole.pulse { animation: tt-guide-pulse 1.6s ease-in-out infinite; }
 @keyframes tt-guide-pulse {
-    0%, 100% { box-shadow: 0 0 0 2px var(--ui-accent), 0 0 0 9999px var(--dim); }
-    50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--ui-accent) 45%, transparent), 0 0 0 9999px var(--dim); }
+    0%, 100% { box-shadow: 0 0 0 2px var(--ui-accent), 0 0 0 7px color-mix(in srgb, var(--ui-accent) 18%, transparent), 0 0 0 9999px var(--dim); }
+    50% { box-shadow: 0 0 0 2px var(--ui-accent), 0 0 0 11px color-mix(in srgb, var(--ui-accent) 8%, transparent), 0 0 0 9999px var(--dim); }
 }
+/* Show the link dots while the tour points at them */
+.tt-guide-show-dots .react-flow__node-checklist .tt-handle { opacity: 1; }
+
 .tt-guide-card {
-    position: fixed; box-sizing: border-box; padding: 16px 18px 14px; pointer-events: auto;
+    position: fixed; box-sizing: border-box; pointer-events: auto;
     color: var(--ui-text); background: var(--ui-bg); border: 1px solid var(--ui-border); border-radius: 14px;
-    box-shadow: 0 18px 48px -12px rgba(0, 0, 0, 0.45);
-    transition: left 320ms cubic-bezier(0.2, 0.9, 0.3, 1), top 320ms cubic-bezier(0.2, 0.9, 0.3, 1);
-    animation: tt-guide-in 220ms ease;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 20px 50px -14px rgba(0, 0, 0, 0.45);
+    transition: left 380ms var(--ease), top 380ms var(--ease);
+    animation: tt-guide-in 260ms var(--ease);
 }
-@keyframes tt-guide-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
+@keyframes tt-guide-in { from { opacity: 0; scale: 0.97; } to { opacity: 1; scale: 1; } }
 /* The arrow: a little rotated square on the edge facing the spotlight */
 .tt-guide-card::before {
-    content: ""; position: absolute; width: 12px; height: 12px; background: inherit;
-    border: inherit; border-width: 1px 0 0 1px; rotate: 45deg;
+    content: ""; position: absolute; width: 11px; height: 11px; background: inherit;
+    border: inherit; border-width: 1px 0 0 1px; border-radius: 2px 0 0 0; rotate: 45deg;
 }
-.tt-guide-card.from-bottom::before { top: -7px; left: calc(var(--arrow) - 6px); }
-.tt-guide-card.from-top::before { bottom: -7px; left: calc(var(--arrow) - 6px); rotate: 225deg; }
-.tt-guide-card.from-right::before { left: -7px; top: calc(var(--arrow) - 6px); rotate: -45deg; }
-.tt-guide-card.from-left::before { right: -7px; top: calc(var(--arrow) - 6px); rotate: 135deg; }
-.tt-guide-card:not([class*="from-"])::before { display: none; }
+.tt-guide-card.from-bottom::before { top: -6.5px; left: calc(var(--arrow) - 5.5px); }
+.tt-guide-card.from-top::before { bottom: -6.5px; left: calc(var(--arrow) - 5.5px); rotate: 225deg; }
+.tt-guide-card.from-right::before { left: -6.5px; top: calc(var(--arrow) - 5.5px); rotate: -45deg; }
+.tt-guide-card.from-left::before { right: -6.5px; top: calc(var(--arrow) - 5.5px); rotate: 135deg; }
+.tt-guide-card.center::before { display: none; }
+.tt-guide-progress { height: 3px; margin: 0 14px; border-radius: 0 0 3px 3px; overflow: hidden; background: color-mix(in srgb, var(--ui-border) 70%, transparent); }
+.tt-guide-progress span { display: block; height: 100%; border-radius: inherit; background: var(--ui-accent); transition: width 380ms var(--ease); }
+.tt-guide-content { padding: 13px 16px 14px; animation: tt-guide-fade 240ms ease; }
+@keyframes tt-guide-fade { from { opacity: 0; translate: 0 3px; } to { opacity: 1; translate: 0 0; } }
+.tt-guide-head { display: flex; align-items: center; gap: 8px; margin-bottom: 9px; }
+.tt-guide-icon {
+    display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; flex: none;
+    color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 13%, transparent);
+}
+.tt-guide-step { flex: 1; font-size: 11.5px; font-weight: 600; color: var(--ui-dim); font-variant-numeric: tabular-nums; }
 .tt-guide-close {
-    position: absolute; top: 10px; right: 10px; display: inline-flex; padding: 4px; border: 0; border-radius: 6px;
+    display: inline-flex; padding: 5px; margin: -3px -6px -3px 0; border: 0; border-radius: 7px;
     color: var(--ui-dim); background: none; cursor: pointer;
 }
-.tt-guide-close:hover { color: var(--ui-text); background: var(--ui-hover, rgba(127,127,127,0.12)); }
-.tt-guide-step { font-size: 11px; font-weight: 650; letter-spacing: 0.04em; color: var(--ui-accent); }
-.tt-guide-card h3 { margin: 4px 24px 6px 0; font-size: 16px; font-weight: 650; }
-.tt-guide-card p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--ui-dim); }
+.tt-guide-close:hover { color: var(--ui-text); background: var(--ui-hover, rgba(127, 127, 127, 0.12)); }
+.tt-guide-card h3 { margin: 0 0 5px; font-size: 15.5px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; }
+.tt-guide-card p { margin: 0; font-size: 13.25px; line-height: 1.55; color: var(--ui-dim); }
+.tt-guide-card p b { color: var(--ui-text); font-weight: 600; }
 .tt-guide-card kbd { font-size: 11px; }
-.tt-guide-dots { display: flex; gap: 4px; margin: 14px 0 12px; }
-.tt-guide-dots span { width: 6px; height: 6px; border-radius: 3px; background: var(--ui-border); transition: width 200ms ease, background 200ms ease; }
-.tt-guide-dots span.past { background: color-mix(in srgb, var(--ui-accent) 40%, var(--ui-border)); }
-.tt-guide-dots span.on { width: 18px; background: var(--ui-accent); }
-.tt-guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.tt-guide-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; min-height: 32px; }
 .tt-guide-actions button { font: inherit; cursor: pointer; border: 0; border-radius: 9px; }
-.tt-guide-back { padding: 7px 12px; font-size: 13px; color: var(--ui-dim); background: none; }
-.tt-guide-back:hover { color: var(--ui-text); background: var(--ui-hover, rgba(127,127,127,0.12)); }
-.tt-guide-next { padding: 8px 16px; font-size: 13px; font-weight: 600; color: #fff; background: var(--ui-accent); }
+.tt-guide-back { padding: 7px 10px; margin-left: -6px; font-size: 13px; font-weight: 500; color: var(--ui-dim); background: none; }
+.tt-guide-back:hover { color: var(--ui-text); background: var(--ui-hover, rgba(127, 127, 127, 0.12)); }
+.tt-guide-next {
+    display: inline-flex; align-items: center; gap: 3px; padding: 7px 11px 7px 14px; font-size: 13px; font-weight: 600;
+    color: #fff; background: var(--ui-accent); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.15);
+}
 .tt-guide-next:hover { filter: brightness(1.08); }
-.tt-guide-waiting { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--ui-accent); }
-.tt-guide-waiting button { padding: 5px 9px; font-size: 12px; font-weight: 500; color: var(--ui-dim); background: none; }
+.tt-guide-next:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+.tt-guide-waiting { display: inline-flex; align-items: center; gap: 4px; }
+.tt-guide-todo {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px;
+    font-size: 12.5px; font-weight: 600; color: var(--ui-accent); background: color-mix(in srgb, var(--ui-accent) 12%, transparent);
+}
+.tt-guide-todo::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: tt-guide-blink 1.2s ease-in-out infinite; }
+@keyframes tt-guide-blink { 50% { opacity: 0.3; } }
+.tt-guide-waiting button { padding: 6px 8px; font-size: 12.5px; font-weight: 500; color: var(--ui-dim); background: none; }
 .tt-guide-waiting button:hover { color: var(--ui-text); }
-.tt-guide-nice { font-size: 13px; font-weight: 650; color: light-dark(#059669, #34d399); }
-@media (prefers-reduced-motion: reduce) { .tt-guide-hole, .tt-guide-card { transition: none; animation: none; } }
+.tt-guide-nice { font-size: 13px; font-weight: 650; color: light-dark(#059669, #34d399); animation: tt-guide-fade 200ms ease; }
+@media (prefers-reduced-motion: reduce) {
+    .tt-guide-hole, .tt-guide-card, .tt-guide-content, .tt-guide-progress span { transition: none; animation: none; }
+}

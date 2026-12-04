@@ -46,6 +46,11 @@ function useDismiss(open: boolean, close: () => void, ref: RefObject<HTMLElement
     }, [open, close, ref]);
 }
 
+// When the canvas list opens scrolled, bring the canvas you're on into view
+function showCurrentCanvas(list: HTMLDivElement | null) {
+    list?.querySelector(".current")?.scrollIntoView({ block: "nearest" });
+}
+
 export default function TopBar({
                                    canvases,
                                    activeId,
@@ -98,20 +103,26 @@ export default function TopBar({
 
                 {canvasOpen && (
                     <div className="tt-menu" role="menu">
-                        <div className="tt-menu-label">Canvases</div>
-                        {canvases.map((c) => (
-                            <button
-                                key={c.id}
-                                className="tt-menu-item"
-                                role="menuitem"
-                                onClick={() => runCanvas(() => onSwitch(c.id))}
-                            >
-                                <span className={`tt-menu-check${c.id === activeId ? " on" : ""}`}>
-                                    {c.id === activeId && <Check size={14} />}
-                                </span>
-                                <span className="tt-menu-text">{c.name}</span>
-                            </button>
-                        ))}
+                        <div className="tt-menu-label">
+                            Canvases{canvases.length > 1 && <span className="tt-menu-count">{canvases.length}</span>}
+                        </div>
+                        {/* Scrolls when there are lots of canvases; the actions below stay put */}
+                        <div className="tt-menu-scroll" ref={showCurrentCanvas}>
+                            {canvases.map((c) => (
+                                <button
+                                    key={c.id}
+                                    className={`tt-menu-item${c.id === activeId ? " current" : ""}`}
+                                    role="menuitem"
+                                    title={c.name}
+                                    onClick={() => runCanvas(() => onSwitch(c.id))}
+                                >
+                                    <span className={`tt-menu-check${c.id === activeId ? " on" : ""}`}>
+                                        {c.id === activeId && <Check size={14} />}
+                                    </span>
+                                    <span className="tt-menu-text">{c.name}</span>
+                                </button>
+                            ))}
+                        </div>
                         <div className="tt-menu-divider" />
                         <button className="tt-menu-item" role="menuitem" onClick={() => runCanvas(onNew)}>
                             <span className="tt-menu-check"><Plus size={14} /></span>
