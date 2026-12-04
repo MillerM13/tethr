@@ -1103,7 +1103,9 @@ kbd {
     box-shadow: 0 0 0 2px var(--ui-accent), 0 0 0 7px color-mix(in srgb, var(--ui-accent) 18%, transparent), 0 0 0 9999px var(--dim);
     transition: left 380ms var(--ease), top 380ms var(--ease), width 380ms var(--ease), height 380ms var(--ease), box-shadow 300ms ease;
 }
-.tt-guide-hole.none { box-shadow: 0 0 0 9999px var(--dim); }
+/* No spotlight: the same three shadows as above (ring, glow, backdrop) with the ring and glow at
+   zero, so changing steps animates the ring in place instead of a screen-sized ring shrinking down */
+.tt-guide-hole.none { box-shadow: 0 0 0 0 transparent, 0 0 0 0 transparent, 0 0 0 9999px var(--dim); }
 .tt-guide-hole.pulse { animation: tt-guide-pulse 1.6s ease-in-out infinite; }
 @keyframes tt-guide-pulse {
     0%, 100% { box-shadow: 0 0 0 2px var(--ui-accent), 0 0 0 7px color-mix(in srgb, var(--ui-accent) 18%, transparent), 0 0 0 9999px var(--dim); }
