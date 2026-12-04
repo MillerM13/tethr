@@ -344,6 +344,8 @@ export default function Guide({ onClose }: { onClose: () => void }) {
         const onKey = (e: KeyboardEvent) => {
             const el = e.target as HTMLElement | null;
             if (el?.closest("input, textarea, [contenteditable='true']")) return;
+            // A right-click menu is open: its keys (Esc closes it) belong to the menu, not the tour
+            if (document.querySelector(".tt-ctx")) return;
             // Keys pressed on the tour itself never reach the canvas (no Backspace deleting a node)
             const inTour = !!el?.closest(".tt-guide");
             if (e.key === "Escape") onClose();
