@@ -237,6 +237,27 @@ export function tidyLayout(allNodes: Node[], edges: Edge[], ids?: Set<string>, a
         const host = stuckTo(s, allNodes);
         if (host && inScope.has(host.id)) stickiesOf.set(host.id, [...(stickiesOf.get(host.id) ?? []), s]);
     }
+    // A note sitting on top of its node (say it was dropped there) would cover the node's
+    // controls, so tidying moves it just to the right of the node, under any notes already there
+    for (const [hostId, notes] of stickiesOf) {
+        const host = real.find((n) => n.id === hostId)!;
+        const hs = size(host);
+        const right = host.position.x + hs.w + 16;
+        const covering = (s: Node) => closeness(s, host).overlap > 0.5 * size(s).w * size(s).h; // mostly on top of it (a note hanging off an edge stays put)
+        let nextY = Math.max(
+            host.position.y,
+            ...notes.filter((s) => !covering(s) && s.position.x >= host.position.x + hs.w).map((s) => s.position.y + size(s).h + 12)
+        );
+        stickiesOf.set(
+            hostId,
+            notes.map((s) => {
+                if (!covering(s)) return s;
+                const moved = { ...s, position: { x: right, y: nextY } };
+                nextY += size(s).h + 12;
+                return moved;
+            })
+        );
+    }
 
     // Lay out each node as one block together with its stickies, so nothing lands under them
     const blocks = real.map((n) => {

@@ -133,7 +133,7 @@ export function DatePicker({
                 type="button"
                 className={`nodrag tt-pick${value ? "" : " empty"}${toneClass}${open ? " open" : ""} ${className}`}
                 onClick={() => setOpen((o) => !o)}
-                aria-label={value ? `${ariaLabel}: ${formatDateShort(value)}` : ariaLabel}
+                aria-label={value ? `${ariaLabel}: ${formatDateShort(value)}` : typeof placeholder === "string" ? placeholder : ariaLabel}
                 aria-haspopup="dialog"
                 aria-expanded={open}
             >

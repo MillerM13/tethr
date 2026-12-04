@@ -4,7 +4,8 @@ import { X } from "lucide-react";
 import Modal from "./modal";
 import { useDialogs } from "./dialogs";
 import { useSettings, type Settings } from "../settings";
-import { clearAllData, downloadJson, exportBackup, importBackup } from "@/lib/backup";
+import { clearAllData, deleteAllCanvases, downloadJson, exportBackup, exportFrom, importBackup, importInto } from "@/lib/backup";
+import { errorMessage, type CanvasStore } from "@/lib/store";
 
 type Tab = "appearance" | "canvas" | "data" | "about";
 
@@ -83,20 +84,58 @@ function Segmented<T extends string>({
     );
 }
 
-export default function SettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+export default function SettingsModal({
+    open,
+    onClose,
+    store,
+    email,
+}: {
+    open: boolean;
+    onClose: () => void;
+    store?: CanvasStore; // where your canvases live: this browser, or your account when signed in
+    email?: string;
+}) {
+    const cloud = store?.kind === "cloud";
     const { settings, update, reset } = useSettings();
     const { confirm, toast } = useDialogs();
     const [tab, setTab] = useState<Tab>("appearance");
     const fileRef = useRef<HTMLInputElement>(null);
 
-    function onExport() {
-        downloadJson(`tethr-backup-${new Date().toISOString().slice(0, 10)}.json`, exportBackup());
-        toast("Backup downloaded");
+    async function onExport() {
+        try {
+            downloadJson(`tethr-backup-${new Date().toISOString().slice(0, 10)}.json`, cloud ? await exportFrom(store!) : exportBackup());
+            toast("Backup downloaded");
+        } catch (err) {
+            toast(`Couldn't export: ${errorMessage(err)}`, "error");
+        }
+    }
+
+    // Signed in: delete every canvas in your account (the account itself stays)
+    async function onDeleteAccountCanvases() {
+        let count = 0;
+        try {
+            count = (await store!.list()).length;
+        } catch (err) {
+            return toast(`Couldn't reach your account: ${errorMessage(err)}`, "error");
+        }
+        const ok = await confirm({
+            title: "Delete every canvas in your account?",
+            message: `This permanently deletes ${count === 1 ? "your 1 canvas" : `all ${count} of your canvases`} on every device you sign in on. It can't be undone, so export a backup first if you want to keep anything.`,
+            confirmLabel: "Delete my canvases",
+            danger: true,
+        });
+        if (!ok) return;
+        try {
+            await deleteAllCanvases(store!);
+            window.location.reload();
+        } catch (err) {
+            toast(`Couldn't delete everything: ${errorMessage(err)}`, "error");
+        }
     }
 
     async function onImportFile(file: File) {
         try {
-            const count = importBackup(await file.text());
+            const count = cloud ? await importInto(store!, await file.text()) : importBackup(await file.text());
             toast(`Imported ${count} canvas${count === 1 ? "" : "es"}`);
             setTimeout(() => window.location.reload(), 900);
         } catch (err) {
@@ -105,13 +144,23 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
     }
 
     async function onClear() {
-        const ok = await confirm({
-            title: "Delete all local data?",
-            message:
-                "This removes every canvas and setting saved in this browser. Export a backup first if you want to keep anything.",
-            confirmLabel: "Delete everything",
-            danger: true,
-        });
+        const ok = await confirm(
+            cloud
+                ? {
+                      title: "Delete data on this browser?",
+                      message:
+                          "This removes guest canvases and settings saved in this browser. You stay signed in, and the canvases in your account aren't touched.",
+                      confirmLabel: "Delete browser data",
+                      danger: true,
+                  }
+                : {
+                      title: "Delete all local data?",
+                      message:
+                          "This removes every canvas and setting saved in this browser. Export a backup first if you want to keep anything.",
+                      confirmLabel: "Delete everything",
+                      danger: true,
+                  }
+        );
         if (!ok) return;
         clearAllData();
         window.location.reload();
@@ -211,13 +260,17 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                     {tab === "data" && (
                         <>
                             <h2 className="tt-settings-title">Data</h2>
-                            <p className="tt-settings-sub">Your canvases are saved in this browser.</p>
-                            <Row title="Export backup" hint="Download every canvas as a JSON file.">
+                            <p className="tt-settings-sub">
+                                {cloud
+                                    ? `Your canvases are saved to your account${email ? ` (${email})` : ""}, so they follow you to any device you sign in on.`
+                                    : "Your canvases are saved in this browser."}
+                            </p>
+                            <Row title="Export backup" hint={cloud ? "Download every canvas in your account as a JSON file." : "Download every canvas as a JSON file."}>
                                 <button className="tt-btn" onClick={onExport}>
                                     Export
                                 </button>
                             </Row>
-                            <Row title="Import backup" hint="Adds the file's canvases alongside your current ones.">
+                            <Row title="Import backup" hint={cloud ? "Adds the file's canvases to your account." : "Adds the file's canvases alongside your current ones."}>
                                 <button className="tt-btn" onClick={() => fileRef.current?.click()}>
                                     Import
                                 </button>
@@ -233,7 +286,21 @@ export default function SettingsModal({ open, onClose }: { open: boolean; onClos
                                     }}
                                 />
                             </Row>
-                            <Row title="Delete all local data" hint="Removes every canvas and setting from this browser.">
+                            {cloud && (
+                                <Row title="Delete all my canvases" hint="Permanently deletes every canvas in your account, on every device.">
+                                    <button className="tt-btn tt-btn-danger" onClick={onDeleteAccountCanvases}>
+                                        Delete
+                                    </button>
+                                </Row>
+                            )}
+                            <Row
+                                title={cloud ? "Delete data on this browser" : "Delete all local data"}
+                                hint={
+                                    cloud
+                                        ? "Removes guest canvases and settings saved in this browser. Your account isn't affected."
+                                        : "Removes every canvas and setting from this browser."
+                                }
+                            >
                                 <button className="tt-btn tt-btn-danger" onClick={onClear}>
                                     Delete
                                 </button>

@@ -1043,6 +1043,8 @@ kbd {
 
 /* While presenting, empty "Add due date" / "+ time" buttons are just noise */
 .tt-presenting .tt-add-date, .tt-presenting .tt-date-more { display: none !important; }
+/* Nothing to delete by accident mid-talk: item × buttons and the due date's × hide while presenting */
+.tt-presenting .tt-date-clear, .tt-presenting .react-flow__node button[aria-label="Remove item"] { visibility: hidden !important; }
 
 /* ---------- Developer mode panel ---------- */
 .tt-dev {

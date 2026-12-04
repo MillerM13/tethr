@@ -68,3 +68,44 @@ export function clearAllData() {
     }
     keys.forEach((k) => localStorage.removeItem(k));
 }
+// ---------- Working through a store (this browser as a guest, or your account when signed in) ----------
+
+type Store = import("./store").CanvasStore;
+
+// Every canvas in the store, in the same backup format as above
+export async function exportFrom(store: Store) {
+    const list = await store.list();
+    const canvases = [];
+    for (const c of list) {
+        const data = await store.load(c.id);
+        canvases.push({ name: c.name, nodes: data.nodes, edges: data.edges });
+    }
+    return { app: "tethr", version: 1, exportedAt: new Date().toISOString(), canvases };
+}
+
+// Adds a backup's canvases to the store as new canvases (never overwrites). Returns how many.
+export async function importInto(store: Store, text: string): Promise<number> {
+    let data: { app?: unknown; canvases?: unknown };
+    try {
+        data = JSON.parse(text);
+    } catch {
+        throw new Error("That file doesn't look like a Tethr backup.");
+    }
+    if (data?.app !== "tethr" || !Array.isArray(data.canvases)) throw new Error("That file doesn't look like a Tethr backup.");
+    const { normalize } = await import("./store");
+    for (const c of data.canvases as { name?: unknown; nodes?: unknown; edges?: unknown }[]) {
+        await store.create(String(c?.name ?? "Imported canvas"), normalize({ nodes: c?.nodes ?? [], edges: c?.edges ?? [] }));
+    }
+    return data.canvases.length;
+}
+
+// Deletes every canvas in the store. Signed in, that's every canvas in your account
+// (the database only lets you delete your own). Returns how many were deleted.
+export async function deleteAllCanvases(store: Store): Promise<number> {
+    const list = await store.list();
+    for (const c of list) await store.remove(c.id);
+    try {
+        localStorage.removeItem(store.activeKey);
+    } catch {}
+    return list.length;
+}

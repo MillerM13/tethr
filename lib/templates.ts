@@ -110,15 +110,15 @@ export const TEMPLATES: Template[] = [
                 title: "How it's built",
                 text: "Next.js + React for the app\nReact Flow for the canvas\nSupabase for accounts, saving and security\nVercel for hosting",
                 presentOrder: 6,
-            }, { width: 680, height: 240 });
-            c.add("note", 720, 720, {
+            }, { width: 440, height: 240 });
+            c.add("note", 480, 720, {
                 title: "What's next",
                 text: "Canvases inside canvases\nFrames to group nodes\nVersion history\nAI that builds canvases for you",
                 dueDate: due(9),
                 presentOrder: 7,
-            }, { width: 680, height: 240 });
+            }, { width: 420, height: 240 });
             // A sticky on the last slide shows up with it when presenting
-            c.add("sticky", 1416, 720, { text: "Questions? Ask us anything!" }, { width: 200, height: 120 });
+            c.add("sticky", 916, 720, { text: "Questions? Ask us anything!" }, { width: 200, height: 120 });
             return c.done();
         },
     },

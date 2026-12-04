@@ -989,7 +989,7 @@ function CanvasApp() {
                 </div>
             )}
 
-            <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+            <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} store={store} email={user?.email} />
             <TemplatePicker open={templatesOpen} onClose={() => setTemplatesOpen(false)} onPick={(t) => void newFromTemplate(t)} />
             <AuthModal open={authOpen} onClose={() => setAuthOpen(false)} />
         </>

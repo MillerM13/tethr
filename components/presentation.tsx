@@ -17,6 +17,11 @@ import { KindIcon } from "./nodes/farCard";
 import { accentOf } from "./contextMenu";
 
 type SetNodes = Dispatch<SetStateAction<Node[]>>;
+
+// Places you type text. A checkbox, button or timer control you just clicked isn't one, so the
+// arrow keys and Space still change slides after you tick an item off live.
+const TEXT_ENTRY =
+    "input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=color]), textarea, select, [contenteditable='true']";
 type Kind = "checklist" | "note" | "calendar" | "kanban" | "sticky" | "timer";
 const KINDS = new Set(["checklist", "note", "calendar", "kanban", "sticky", "timer"]);
 
@@ -311,7 +316,7 @@ export function Presenter({
                 void fitView({ duration, interpolate: "smooth", padding: "12%", maxZoom: 1 });
             } else {
                 const ids = [step.id, ...(companionKey ? companionKey.split(",") : [])];
-                void fitView({ nodes: ids.map((id) => ({ id })), duration, interpolate: "smooth", padding: "14%", maxZoom: 1.6 });
+                void fitView({ nodes: ids.map((id) => ({ id })), duration, interpolate: "smooth", padding: "14%", maxZoom: 2.2 });
             }
         },
         [step, fitView, companionKey]
@@ -325,7 +330,7 @@ export function Presenter({
             if (!id) return;
             if (step?.kind === "node" && step.id === id) return flashNode(id); // already on screen
             setDetour(id);
-            void fitView({ nodes: [{ id }], duration: 800, interpolate: "smooth", padding: "14%", maxZoom: 1.6 }).then(() => flashNode(id));
+            void fitView({ nodes: [{ id }], duration: 800, interpolate: "smooth", padding: "14%", maxZoom: 2.2 }).then(() => flashNode(id));
         };
         window.addEventListener(DETOUR_EVENT, onDetour);
         return () => window.removeEventListener(DETOUR_EVENT, onDetour);
@@ -347,7 +352,7 @@ export function Presenter({
                 if (step.kind === "overview") void fitView({ duration: 250, padding: "12%", maxZoom: 1 });
                 else {
                     const ids = [step.id, ...(companionKey ? companionKey.split(",") : [])];
-                    void fitView({ nodes: ids.map((id) => ({ id })), duration: 250, padding: "14%", maxZoom: 1.6 });
+                    void fitView({ nodes: ids.map((id) => ({ id })), duration: 250, padding: "14%", maxZoom: 2.2 });
                 }
             }, 120);
         };
@@ -373,7 +378,7 @@ export function Presenter({
     // Keys. Capture phase so React Flow (and the canvas shortcuts) never see them.
     useEffect(() => {
         function onKey(e: KeyboardEvent) {
-            const typing = (e.target as HTMLElement | null)?.closest("input, textarea, select, [contenteditable='true']");
+            const typing = (e.target as HTMLElement | null)?.closest(TEXT_ENTRY);
             // Esc or Ctrl+Enter while typing: stop typing and carry on presenting
             if (typing && (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey)))) {
                 (e.target as HTMLElement).blur();
@@ -422,7 +427,7 @@ export function Presenter({
     useEffect(() => {
         const check = () => {
             const el = document.activeElement as HTMLElement | null;
-            setEditing(!!el?.closest(".react-flow__node") && !!el.closest("input, textarea, select, [contenteditable='true']"));
+            setEditing(!!el?.closest(".react-flow__node") && !!el.closest(TEXT_ENTRY));
         };
         const later = () => setTimeout(check, 0); // focus has moved by the next tick
         document.addEventListener("focusin", check);

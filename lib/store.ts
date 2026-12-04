@@ -25,7 +25,7 @@ export function errorMessage(err: unknown): string {
     return "Something went wrong.";
 }
 
-function normalize(raw: unknown): CanvasData {
+export function normalize(raw: unknown): CanvasData {
     if (Array.isArray(raw)) return { nodes: raw as Node[], edges: [] }; // very old saves
     if (raw && typeof raw === "object") {
         const o = raw as { nodes?: Node[]; edges?: Edge[] };

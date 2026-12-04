@@ -77,13 +77,22 @@ function LinkTargetGlow() {
     return over ? <div className="tt-link-target" aria-hidden /> : null;
 }
 
+// A dot on every side, since a link can leave or arrive on any side (whichever faces the other node)
+const SIDES = [
+    [Position.Right, "r"],
+    [Position.Left, "l"],
+    [Position.Top, "t"],
+    [Position.Bottom, "b"],
+] as const;
+
 // Connection dots for a checklist or note (they link out to a board)
 export function ItemHandles() {
     return (
         <>
             <LinkTargetGlow />
-            <Handle type="source" position={Position.Right} id="r" className="tt-handle" />
-            <Handle type="source" position={Position.Left} id="l" className="tt-handle" />
+            {SIDES.map(([position, id]) => (
+                <Handle key={id} type="source" position={position} id={id} className="tt-handle" />
+            ))}
         </>
     );
 }
@@ -93,8 +102,9 @@ export function BoardHandles() {
     return (
         <>
             <LinkTargetGlow />
-            <Handle type="target" position={Position.Left} id="l" className="tt-handle" />
-            <Handle type="target" position={Position.Right} id="r" className="tt-handle" />
+            {SIDES.map(([position, id]) => (
+                <Handle key={id} type="target" position={position} id={id} className="tt-handle" />
+            ))}
         </>
     );
 }
@@ -170,27 +180,30 @@ export function LinkEdge({ id, source, target, style, markerEnd }: EdgeProps) {
 // The line while you're dragging a new link: it leaves the side facing your
 // pointer, and once it's over something it can link to it snaps to exactly the
 // line you'll get when you let go (so nothing jumps on drop)
-export function LinkLine({ fromNode, fromHandle, pointer }: ConnectionLineComponentProps) {
+export function LinkLine({ fromNode, fromHandle, toX, toY }: ConnectionLineComponentProps) {
+    // toX / toY are in canvas coordinates (the `pointer` prop is in screen pixels, which
+    // only lines up at 100% zoom)
+    const end = { x: toX, y: toY };
     const lookup = useNodesStore((st) => st.nodeLookup);
-    const target = linkTargetAt(pointer, fromNode, fromHandle.type, [...lookup.values()]);
+    const target = linkTargetAt(end, fromNode, fromHandle.type, [...lookup.values()]);
     const from = boxOf(fromNode);
     const path = target
         ? pathBetween(from, boxOf(target))
         : (() => {
-              const f = facingSides(from, { x: pointer.x, y: pointer.y, w: 0, h: 0 });
+              const f = facingSides(from, { x: end.x, y: end.y, w: 0, h: 0 });
               return getBezierPath({
                   sourceX: f.sx,
                   sourceY: f.sy,
                   sourcePosition: f.sPos,
-                  targetX: pointer.x,
-                  targetY: pointer.y,
+                  targetX: end.x,
+                  targetY: end.y,
                   targetPosition: OPPOSITE[f.sPos],
               })[0];
           })();
     return (
         <g className={`tt-link-line${target ? " snapped" : ""}`}>
             <path d={path} fill="none" />
-            {!target && <circle cx={pointer.x} cy={pointer.y} r={4} />}
+            {!target && <circle cx={end.x} cy={end.y} r={4} />}
         </g>
     );
 }
