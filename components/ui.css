@@ -650,6 +650,8 @@ kbd {
     overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: pre-line;
 }
 .tt-far-bottom { position: relative; display: flex; align-items: center; gap: min(calc(10 * var(--u)), 4cqw); }
+/* The summary line beside the progress ring: one line, cut with "…" if it's ever too long */
+.tt-far-bottom .tt-far-detail { flex: 1; min-width: 0; -webkit-line-clamp: 1; }
 .tt-far-segments {
     flex: 1; display: flex; gap: min(calc(3 * var(--u)), 1cqw);
     height: min(calc(10 * var(--u)), 4cqh); border-radius: 999px; overflow: hidden;
@@ -668,28 +670,29 @@ kbd {
     font-size: min(calc(11 * var(--u)), 6cqw, 8cqh); font-weight: 700;
 }
 
-/* Short cards (wide but not tall): no room for the quote, and the ring already shows progress.
-   The sizes below always add up to less than the card's height:
-   padding 18 + icon 16 + gap 4 + two title lines 34 + gap 4 + ring 18 = 94% of it */
+/* Short cards (wide but not tall): one line each for the quote and the summary.
+   The sizes below always add up to less than the card's height, e.g. for a checklist:
+   padding 18 + icon 16 + gap 4 + two title lines 34 + gap 4 + ring row 18 = 94% of it
+   (its "2 of 4 done" sits beside the ring, so it takes no extra height), and for a note:
+   padding 18 + icon 16 + gap 4 + two title lines 34 + gap 2.5 + one quote line 13 = 88% */
 @container (max-height: 300px) {
-    .tt-far-preview { display: none; }
+    .tt-far-preview { -webkit-line-clamp: 1; }
     .tt-far-detail { -webkit-line-clamp: 1; }
-    .tt-far-inner:has(.tt-far-ring) .tt-far-detail { display: none; }
     .tt-far-title { font-size: min(calc(22 * var(--u)), 15cqw, 15cqh, calc(80cqw / (0.7 * var(--title-longest, 8)))); }
     .tt-far-icon { width: min(calc(30 * var(--u)), 15cqw, 16cqh); }
     .tt-far-ring { width: min(calc(46 * var(--u)), 24cqw, 18cqh); }
 }
-/* Small cards (most checklists and notes): drop the extras so the name can be big.
-   Budget: padding 18 + icon 17 + gap 4 + two title lines 38 + gap 4 + ring 18 = 99% */
+/* Small cards (most checklists and notes): drop the type label and keep one line of summary so
+   the name can be big. Budget: padding 18 + icon 17 + gap 4 + two title lines 38 + gap 4 + ring 18
+   = 99% (the summary sits beside the ring), or for a note, one quote line instead of the ring = 92% */
 @container (max-width: 330px) {
-    .tt-far-kind, .tt-far-preview { display: none; }
+    .tt-far-kind { display: none; }
+    .tt-far-preview { -webkit-line-clamp: 1; }
     .tt-far-detail { -webkit-line-clamp: 1; }
     .tt-far-title { font-size: min(calc(24 * var(--u)), 16cqw, 17cqh, calc(80cqw / (0.7 * var(--title-longest, 8)))); -webkit-line-clamp: 2; }
     .tt-far-icon { width: min(calc(30 * var(--u)), 17cqw, 17cqh); }
     .tt-far-due { font-size: min(calc(12 * var(--u)), 7.5cqw, 9cqh); }
     .tt-far-ring { width: min(calc(46 * var(--u)), 24cqw, 18cqh); }
-    /* The ring already says how far along it is */
-    .tt-far-inner:has(.tt-far-ring) .tt-far-detail { display: none; }
     .tt-far-ring span { font-size: min(calc(12 * var(--u)), 7.5cqw, 9cqh); }
 }
 .react-flow.tt-far .tt-far-card {

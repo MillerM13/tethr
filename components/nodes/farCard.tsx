@@ -104,11 +104,13 @@ export default function FarCard({
             <div className="tt-far-main">
                 <div className="tt-far-title">{title}</div>
                 {preview && <div className="tt-far-preview">{preview}</div>}
-                {detail && <div className="tt-far-detail">{detail}</div>}
+                {/* With a progress ring, the detail ("2 of 4 done") sits beside the ring instead */}
+                {detail && progress === undefined && <div className="tt-far-detail">{detail}</div>}
             </div>
 
             {(progress !== undefined || (segments && total > 0)) && (
                 <div className="tt-far-bottom">
+                    {detail && progress !== undefined && <div className="tt-far-detail">{detail}</div>}
                     {segments && total > 0 && (
                         <div className="tt-far-segments">
                             {segments
