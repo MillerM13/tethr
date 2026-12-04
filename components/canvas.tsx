@@ -11,7 +11,9 @@ import {
     useNodesState,
     useReactFlow,
     type Connection,
+    type InternalNode,
     type OnBeforeDelete,
+    type OnConnectEnd,
     type Edge,
     type Node,
 } from "@xyflow/react";
@@ -50,7 +52,7 @@ import { animatePositions, tidyLayout } from "@/lib/tidy";
 import TemplatePicker from "./ui/templatePicker";
 import type { Template } from "@/lib/templates";
 import { onNodeDragStarted, onNodeDragStopped, useDragAnywhere } from "@/lib/useDragAnywhere";
-import { isValidLink, normalizeLinks, sidesFor } from "@/components/nodes/links";
+import { isValidLink, linkTargetAt, linkTo, normalizeLinks, sidesFor } from "@/components/nodes/links";
 import { preConfirmed } from "@/lib/deleteConfirm";
 import { describeNode } from "@/lib/nodeText";
 import { useFromNodes } from "@/lib/useFromNodes";
@@ -141,7 +143,7 @@ function CanvasInner({
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [loaded, setLoaded] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
-    const { screenToFlowPosition, flowToScreenPosition, setCenter, getZoom, fitView, zoomIn, zoomOut, getNode, getNodes, getEdges } = useReactFlow();
+    const { screenToFlowPosition, flowToScreenPosition, setCenter, getZoom, fitView, zoomIn, zoomOut, getNode, getNodes, getEdges, getInternalNode } = useReactFlow();
     const { confirm, toast } = useDialogs();
     const { undo, redo } = useHistory({ nodes, edges, setNodes, setEdges, ready: loaded });
     useDragAnywhere();
@@ -282,6 +284,22 @@ function CanvasInner({
                 return addEdge({ ...connection, ...sides }, eds);
             }),
         [setEdges, getNode]
+    );
+
+    // Dropping a line anywhere on a node it can link to connects it, not just on the small dot
+    const onConnectEnd: OnConnectEnd = useCallback(
+        (event, state) => {
+            if (state.isValid || !state.fromNode) return; // landed on a dot: onConnect already ran
+            const pt = "changedTouches" in event ? event.changedTouches[0] : event;
+            if (!pt) return;
+            const p = screenToFlowPosition({ x: pt.clientX, y: pt.clientY });
+            const all = getNodes()
+                .map((n) => getInternalNode(n.id))
+                .filter((n): n is InternalNode => !!n);
+            const to = linkTargetAt(p, state.fromNode, state.fromHandle?.type, all);
+            if (to) onConnect(linkTo(state.fromNode, state.fromHandle?.type, to));
+        },
+        [screenToFlowPosition, getNodes, getInternalNode, onConnect]
     );
 
     // `at` is a canvas position to center the node on; defaults to the middle of the screen
@@ -552,6 +570,7 @@ function CanvasInner({
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
+                onConnectEnd={onConnectEnd}
                 nodeTypes={nodeTypes}
                 defaultEdgeOptions={{ style: { stroke: "#6366f1", strokeWidth: 2 } }}
                 minZoom={0.1}

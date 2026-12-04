@@ -517,6 +517,13 @@ kbd {
 .react-flow__handle.tt-handle.connectingfrom,
 .react-flow__handle.tt-handle.connectingto { opacity: 1; }
 .react-flow__handle.tt-handle:hover { background: var(--n-accent); box-shadow: 0 0 0 4px var(--n-accent-soft-2); }
+/* A node you can drop a dragged link onto lights up while the line is over it */
+.tt-link-target {
+    position: absolute; inset: -4px; border-radius: 15px; pointer-events: none; z-index: 1;
+    outline: 2px solid var(--n-accent);
+    background: color-mix(in srgb, var(--n-accent) 8%, transparent);
+    box-shadow: 0 0 0 6px var(--n-accent-soft-2);
+}
 .react-flow__edge-path { stroke-width: 2; }
 .react-flow__edge.selected .react-flow__edge-path,
 .react-flow__edge:hover .react-flow__edge-path { stroke: var(--ui-accent) !important; stroke-width: 3; }
