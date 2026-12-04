@@ -17,7 +17,7 @@ import {
     type Edge,
     type Node,
 } from "@xyflow/react";
-import { CalendarDays, FileText, ListChecks, Lock, LockOpen, Maximize, Minus, Plus, SquareKanban, StickyNote } from "lucide-react";
+import { CalendarDays, FileText, ListChecks, Lock, LockOpen, Maximize, Minus, Plus, SquareKanban, StickyNote, Timer } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./ui.css";
 import { MIGRATED_PREFIX } from "@/lib/storageKeys";
@@ -96,8 +96,8 @@ const nodeOptions: AddOption[] = [
     { type: "note", label: "Note", icon: FileText, width: 250, height: 250 },
     { type: "calendar", label: "Calendar", icon: CalendarDays, width: 360, height: 400 },
     { type: "kanban", label: "Kanban", icon: SquareKanban, width: 560, height: 380 },
-    { type: "sticky", label: "Quick note", icon: StickyNote, width: 200, height: 120 },
     { type: "timer", label: "Timer", icon: Timer, width: 260, height: 260},
+    { type: "sticky", label: "Quick note", icon: StickyNote, width: 200, height: 120 },
 ];
 
 type CanvasInnerProps = {
