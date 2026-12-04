@@ -185,23 +185,35 @@ export const TEMPLATES: Template[] = [
         id: "how-built",
         name: "How tethr is built",
         emoji: "🛠️",
-        description: "Six clean slides on what tethr runs on and how it fits together. Press P to present.",
-        // A tidy 3 x 2 grid of same-size cards that reads like a slide deck
+        description: "Twelve plain-English slides on how tethr works under the hood. Press P to present.",
+        // A 4 x 3 grid that reads like a slide deck; each color is one part of the story
         build: () => {
             const c = canvas();
             const slides: [string, string][] = [
-                ["How tethr is built", "A quick look under the hood: what tethr runs on, how a canvas works, and how we built it as a team."],
-                ["What it runs on", "Next.js and React, written in TypeScript\nReact Flow for the canvas\nSupabase for accounts and the database\nVercel for hosting"],
-                ["The canvas", "React Flow gives us panning, zooming, dragging and links.\nEvery node is our own React component that reads and updates its own data."],
-                ["Saving", "A canvas is a list of nodes and links, saved as JSON.\nGuests save in the browser; signed-in users save to Supabase a moment after they stop typing.\nRow Level Security means you can only ever load your own canvases."],
-                ["Staying fast", "Boards and calendars only update when something they show changes, not on every drag or keystroke, so even big canvases stay smooth."],
-                ["How we worked", "Every feature on its own branch\n→ a Vercel preview link to test it\n→ merged into features for the team to try\n→ merged into main, the live site"],
+                // The big picture
+                ["How tethr is built", "A look under the hood: the tools we used, how one list of data runs the whole canvas, how your work is saved and kept private, and how we built it as a team."],
+                ["The tools", "Next.js + React, in TypeScript: the app and its screens\nReact Flow: panning, zooming, dragging and links\nSupabase: accounts and the database\nVercel: hosting (every push to main updates the live site)"],
+                // The data behind it
+                ["One list runs everything", "A canvas is two lists: nodes and links.\nEach node has an id, a type, a position and its own data (a checklist's items, a note's text).\nReact Flow draws the lists. Change the data and React redraws the screen."],
+                ["Every node is a component", "Checklist, note, calendar, board, timer and quick note are each their own React component.\nA node shows its data, and when you type, tick or drag, it updates that data."],
+                // Features that share data
+                ["Links and boards", "A link joins a checklist or note to a board.\nThe board keeps no copy: it shows the items of whatever is linked to it.\nMove a card and the item changes on the checklist itself. One source of truth."],
+                ["The calendar", "The calendar gathers every due date on the canvas, plus events added on it, and lays them out by day, week, month or what's next.\nA date typed in a note, like \"Dec 10 at 4pm\", becomes a one-click suggestion."],
+                // Saving and privacy
+                ["Saving your work", "A moment after you stop, the canvas is saved as JSON.\nGuests: saved in this browser.\nSigned in: saved to Supabase, one row per canvas, so it follows you to any device."],
+                ["Keeping it private", "The database checks every request against who's signed in (Row Level Security).\nYou can only ever see or change your own canvases, even if someone tampers with the app in their browser."],
+                // Presenting and speed
+                ["Presenting", "Each node remembers its slide number.\nPresent flies the camera from node to node and dims the rest.\nIt's still the live app, so items can be ticked off mid-talk."],
+                ["Staying fast", "Boards and calendars only redraw when something they show changes, not on every drag or keystroke.\nZoomed far out, each node swaps to a simple summary card."],
+                // The team
+                ["How we worked", "Each feature on its own branch\n→ a Vercel preview link to test it\n→ merged into features for the team\n→ merged into main, the live site"],
+                ["See it live", "Settings → Canvas → Developer mode shows it happening: how many nodes and links, every save (where, how big, how fast), and the selected node's actual data."],
             ];
-            // Each card gets its own color, like a set of slides
+            // One color per part of the story (two slides each)
             const colors = ["#4f46e5,#818cf8", "#0284c7,#38bdf8", "#059669,#34d399", "#d97706,#fbbf24", "#e11d48,#fb7185", "#7c3aed,#a78bfa"];
             slides.forEach(([title, text], i) => {
-                const [light, dark] = colors[i].split(",");
-                c.add("note", (i % 3) * 400, Math.floor(i / 3) * 240, { title, text, presentOrder: i }, { width: 370, height: 210 }, `light-dark(${light}, ${dark})`);
+                const [light, dark] = colors[Math.floor(i / 2)].split(",");
+                c.add("note", (i % 4) * 440, Math.floor(i / 4) * 290, { title, text, presentOrder: i }, { width: 410, height: 260 }, `light-dark(${light}, ${dark})`);
             });
             return c.done();
         },
