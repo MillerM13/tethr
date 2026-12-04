@@ -633,10 +633,12 @@ kbd {
     font-size: min(calc(9 * var(--u)), 4.5cqw, 6cqh); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
 }
 .tt-far-date strong { font-size: min(calc(18 * var(--u)), 9cqw, 12cqh); line-height: 1.25; }
-.tt-far-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: min(calc(6 * var(--u)), 2.5cqh); }
+/* "safe center": if it's ever too tall, line up from the top instead of spilling over the top row */
+.tt-far-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: safe center; gap: min(calc(6 * var(--u)), 2.5cqh); }
 .tt-far-title {
     font-size: min(calc(22 * var(--u)), 15cqw, 17cqh, calc(80cqw / (0.7 * var(--title-longest, 8)))); font-weight: 750; line-height: 1.12; letter-spacing: -0.015em;
     overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: break-word;
+    flex-shrink: 0; /* the name is the point of the card: details and previews give way first */
 }
 .tt-far-detail {
     font-size: min(calc(13 * var(--u)), 7.5cqw, 10cqh); font-weight: 500; color: var(--n-dim); line-height: 1.3;
@@ -666,14 +668,26 @@ kbd {
     font-size: min(calc(11 * var(--u)), 6cqw, 8cqh); font-weight: 700;
 }
 
-/* Small cards (most checklists and notes): drop the extras so the name can be big */
+/* Short cards (wide but not tall): no room for the quote, and the ring already shows progress.
+   The sizes below always add up to less than the card's height:
+   padding 18 + icon 16 + gap 4 + two title lines 34 + gap 4 + ring 18 = 94% of it */
+@container (max-height: 300px) {
+    .tt-far-preview { display: none; }
+    .tt-far-detail { -webkit-line-clamp: 1; }
+    .tt-far-inner:has(.tt-far-ring) .tt-far-detail { display: none; }
+    .tt-far-title { font-size: min(calc(22 * var(--u)), 15cqw, 15cqh, calc(80cqw / (0.7 * var(--title-longest, 8)))); }
+    .tt-far-icon { width: min(calc(30 * var(--u)), 15cqw, 16cqh); }
+    .tt-far-ring { width: min(calc(46 * var(--u)), 24cqw, 18cqh); }
+}
+/* Small cards (most checklists and notes): drop the extras so the name can be big.
+   Budget: padding 18 + icon 17 + gap 4 + two title lines 38 + gap 4 + ring 18 = 99% */
 @container (max-width: 330px) {
     .tt-far-kind, .tt-far-preview { display: none; }
     .tt-far-detail { -webkit-line-clamp: 1; }
-    .tt-far-title { font-size: min(calc(24 * var(--u)), 16cqw, 18cqh, calc(80cqw / (0.7 * var(--title-longest, 8)))); -webkit-line-clamp: 2; }
-    .tt-far-icon { width: min(calc(30 * var(--u)), 17cqw, 20cqh); }
+    .tt-far-title { font-size: min(calc(24 * var(--u)), 16cqw, 17cqh, calc(80cqw / (0.7 * var(--title-longest, 8)))); -webkit-line-clamp: 2; }
+    .tt-far-icon { width: min(calc(30 * var(--u)), 17cqw, 17cqh); }
     .tt-far-due { font-size: min(calc(12 * var(--u)), 7.5cqw, 9cqh); }
-    .tt-far-ring { width: min(calc(46 * var(--u)), 24cqw, 26cqh); }
+    .tt-far-ring { width: min(calc(46 * var(--u)), 24cqw, 18cqh); }
     /* The ring already says how far along it is */
     .tt-far-inner:has(.tt-far-ring) .tt-far-detail { display: none; }
     .tt-far-ring span { font-size: min(calc(12 * var(--u)), 7.5cqw, 9cqh); }
