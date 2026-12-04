@@ -36,6 +36,7 @@ import ChecklistNode from "./nodes/checklistNode";
 import NoteNode from "./nodes/note";
 import CalendarNode from "./nodes/calendarNode";
 import KanbanNode from "./nodes/kanbanNode";
+import timeNode from "./nodes/timeNode";
 import StickyNode, { editWhenAdded } from "./nodes/stickyNode";
 import TopBar, { type SaveStatus } from "./topBar";
 import GridBackground from "./gridBackground";
@@ -83,6 +84,7 @@ const nodeTypes = {
     calendar: CalendarNode,
     kanban: KanbanNode,
     sticky: StickyNode,
+    timer: timeNode,
 };
 
 // Must be a constant: a new object on every render would overwrite any
@@ -95,6 +97,7 @@ const nodeOptions: AddOption[] = [
     { type: "calendar", label: "Calendar", icon: CalendarDays, width: 360, height: 400 },
     { type: "kanban", label: "Kanban", icon: SquareKanban, width: 560, height: 380 },
     { type: "sticky", label: "Quick note", icon: StickyNote, width: 200, height: 120 },
+    { type: "timer", label: "Timer", icon: Timer, width: 260, height: 260},
 ];
 
 type CanvasInnerProps = {
