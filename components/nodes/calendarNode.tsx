@@ -135,7 +135,10 @@ export default function CalendarNode({ id, selected }: NodeProps) {
     }
 
     function goToNode(nodeId: string) {
-        setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === nodeId })));
+        // (while presenting nothing gets selected; the presenter shows the node instead)
+        if (!document.documentElement.classList.contains("tt-presenting")) {
+            setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === nodeId })));
+        }
         void flyTo(nodeId);
     }
 

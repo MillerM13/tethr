@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import { useReactFlow, type Node, type Viewport } from "@xyflow/react";
 import { ChevronLeft, ChevronRight, Eye, EyeOff, GripVertical, Play, RotateCcw, X } from "lucide-react";
 import { describeNode } from "@/lib/nodeText";
+import { DETOUR_EVENT, flashNode } from "@/lib/useFlyTo";
 import { stuckTo } from "@/lib/tidy";
 import {
     clearSlideOrder,
@@ -239,6 +240,8 @@ export function Presenter({
     const [index, setIndex] = useState(0);
     const [chromeVisible, setChromeVisible] = useState(true);
     const [editing, setEditing] = useState(false);
+    // A node you jumped to mid-talk (from a board card or calendar event), shown until you go back
+    const [detour, setDetour] = useState<string | null>(null);
     const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const before = useRef<Viewport | null>(null);
     const wasFullscreen = useRef(false);
@@ -300,15 +303,37 @@ export function Presenter({
     }, []);
 
     // Fly to the current slide
+    const flyToStep = useCallback(
+        (duration = 900) => {
+            if (!step) return;
+            if (step.kind === "overview") {
+                void fitView({ duration, interpolate: "smooth", padding: "12%", maxZoom: 1 });
+            } else {
+                const ids = [step.id, ...(companionKey ? companionKey.split(",") : [])];
+                void fitView({ nodes: ids.map((id) => ({ id })), duration, interpolate: "smooth", padding: "14%", maxZoom: 1.6 });
+            }
+        },
+        [step, fitView, companionKey]
+    );
+    useEffect(() => flyToStep(), [flyToStep]);
+
+    // Detours: clicking a board card or calendar event shows that node, fully lit
     useEffect(() => {
-        if (!step) return;
-        if (step.kind === "overview") {
-            void fitView({ duration: 900, interpolate: "smooth", padding: "12%", maxZoom: 1 });
-        } else {
-            const ids = [step.id, ...(companionKey ? companionKey.split(",") : [])];
-            void fitView({ nodes: ids.map((id) => ({ id })), duration: 900, interpolate: "smooth", padding: "14%", maxZoom: 1.6 });
-        }
-    }, [step, fitView, companionKey]);
+        const onDetour = (e: Event) => {
+            const id = (e as CustomEvent<string>).detail;
+            if (!id) return;
+            if (step?.kind === "node" && step.id === id) return flashNode(id); // already on screen
+            setDetour(id);
+            void fitView({ nodes: [{ id }], duration: 800, interpolate: "smooth", padding: "14%", maxZoom: 1.6 }).then(() => flashNode(id));
+        };
+        window.addEventListener(DETOUR_EVENT, onDetour);
+        return () => window.removeEventListener(DETOUR_EVENT, onDetour);
+    }, [step, fitView]);
+
+    const backToSlide = useCallback(() => {
+        setDetour(null);
+        flyToStep(800);
+    }, [flyToStep]);
 
     // Going fullscreen (or plugging into a projector) changes the screen size after the
     // first fly-in, so frame the current slide again whenever the window resizes
@@ -332,7 +357,17 @@ export function Presenter({
         };
     }, [step, fitView, companionKey]);
 
-    const go = useCallback((delta: number) => setIndex((i) => Math.min(steps.length - 1, Math.max(0, i + delta))), [steps.length]);
+    const go = useCallback(
+        (delta: number) => {
+            const next = Math.min(steps.length - 1, Math.max(0, index + delta));
+            if (detour) {
+                setDetour(null);
+                if (next === index) return flyToStep(800); // nowhere to go: just come back to this slide
+            }
+            setIndex(next);
+        },
+        [steps.length, index, detour, flyToStep]
+    );
 
     // Keys. Capture phase so React Flow (and the canvas shortcuts) never see them.
     useEffect(() => {
@@ -343,6 +378,13 @@ export function Presenter({
                 (e.target as HTMLElement).blur();
                 e.preventDefault();
                 e.stopPropagation();
+                return;
+            }
+            // On a detour, Esc / ← / Backspace come back to the slide (→ carries on to the next one)
+            if (detour && !typing && ["Escape", "ArrowLeft", "ArrowUp", "Backspace", "PageUp"].includes(e.key)) {
+                e.preventDefault();
+                e.stopPropagation();
+                backToSlide();
                 return;
             }
             if (e.key === "Escape") {
@@ -365,13 +407,15 @@ export function Presenter({
             if (!next && !prev && e.key !== "Home" && e.key !== "End") return;
             e.preventDefault();
             e.stopPropagation();
-            if (e.key === "Home") setIndex(0);
-            else if (e.key === "End") setIndex(steps.length - 1);
+            if (e.key === "Home" || e.key === "End") {
+                setDetour(null);
+                setIndex(e.key === "Home" ? 0 : steps.length - 1);
+            }
             else go(next ? 1 : -1);
         }
         window.addEventListener("keydown", onKey, true);
         return () => window.removeEventListener("keydown", onKey, true);
-    }, [go, exit, steps.length]);
+    }, [go, exit, steps.length, detour, backToSlide]);
 
     // Show a hint while you're typing in a node, so it's clear how to get back to the slides
     useEffect(() => {
@@ -410,6 +454,10 @@ export function Presenter({
     }, []);
 
     const current = step?.kind === "node" ? nodes.find((n) => n.id === step.id) : undefined;
+    const detourNode = detour ? nodes.find((n) => n.id === detour) : undefined;
+    // The node(s) you can see and use right now: the detour, or the slide and its quick notes
+    const liveIds = detour ? [detour] : step?.kind === "node" ? [step.id, ...(companionKey ? companionKey.split(",") : [])] : [];
+    const usable = detour ?? (step?.kind === "node" ? step.id : null);
     const info = current ? describeNode(current) : null;
     const slideNumber = steps.slice(0, index + 1).filter((s) => s.kind === "node").length;
     const slideTotal = steps.filter((s) => s.kind === "node").length;
@@ -419,19 +467,29 @@ export function Presenter({
             {/* Only the current slide's node can be used; on an overview nothing can. Dim the rest if asked. */}
             {step && (
                 <style>{
-                    step.kind === "node"
+                    usable
                         ? `
-                    .tt-presenting .react-flow__node:not([data-id="${CSS.escape(step.id)}"]),
-                    .tt-presenting .react-flow__node:not([data-id="${CSS.escape(step.id)}"]) * { pointer-events: none !important; }
-                    .tt-presenting .react-flow__node[data-id="${CSS.escape(step.id)}"] { pointer-events: all !important; }
+                    .tt-presenting .react-flow__node:not([data-id="${CSS.escape(usable)}"]),
+                    .tt-presenting .react-flow__node:not([data-id="${CSS.escape(usable)}"]) * { pointer-events: none !important; }
+                    .tt-presenting .react-flow__node[data-id="${CSS.escape(usable)}"] { pointer-events: all !important; }
                     ${options.dimOthers ? `
-                    .tt-presenting .react-flow__node${[step.id, ...(companionKey ? companionKey.split(",") : [])].map((id) => `:not([data-id="${CSS.escape(id)}"])`).join("")} { opacity: 0.16; filter: saturate(0.5) blur(1.5px); }
+                    .tt-presenting .react-flow__node${liveIds.map((id) => `:not([data-id="${CSS.escape(id)}"])`).join("")} { opacity: 0.16; filter: saturate(0.5) blur(1.5px); }
                     .tt-presenting .react-flow__edge { opacity: 0.2; }` : ""}`
                         : `.tt-presenting .react-flow__node, .tt-presenting .react-flow__node * { pointer-events: none !important; }`
                 }</style>
             )}
+            {detourNode && (
+                <div className="tt-present-detour" role="status">
+                    <span>
+                        Showing <b>{describeNode(detourNode).title}</b>
+                    </span>
+                    <button onClick={backToSlide}>
+                        <ChevronLeft size={14} /> Back to slide
+                    </button>
+                </div>
+            )}
             {editing && (
-                <div className="tt-present-editing" role="status">
+                <div className={`tt-present-editing${detour ? " lower" : ""}`} role="status">
                     Editing · <kbd>Esc</kbd> or <kbd>Ctrl</kbd>+<kbd>Enter</kbd> to get back to your slides
                 </div>
             )}

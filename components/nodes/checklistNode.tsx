@@ -206,6 +206,7 @@ export default function ChecklistNode({ id, data, selected }: NodeProps) { // CH
                             paddingLeft: 2,
                             paddingTop: 2,
                             margin: 0,
+                            marginTop: 5, // a little breathing room under the icon and title
                             resize: "none",
                             overflow: "hidden",
                             fontFamily: "inherit",

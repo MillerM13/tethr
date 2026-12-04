@@ -17,20 +17,8 @@ export interface CanvasStore {
     remove(id: string): Promise<void>;
 }
 
+// Every canvas starts blank, including your very first one (the empty screen shows how to add nodes)
 export const EMPTY_CANVAS: CanvasData = { nodes: [], edges: [] };
-
-export const STARTER_CANVAS: CanvasData = {
-    nodes: [
-        {
-            id: "1",
-            type: "checklist",
-            position: { x: 50, y: 50 },
-            data: {},
-            style: { width: 250, height: 250 },
-        },
-    ],
-    edges: [],
-};
 
 export function errorMessage(err: unknown): string {
     if (err && typeof err === "object" && "message" in err) return String(err.message);
@@ -104,7 +92,7 @@ export const localStore: CanvasStore = {
         return list;
     },
     async load(id) {
-        return readSaved(id) ?? (id === "default" ? STARTER_CANVAS : EMPTY_CANVAS);
+        return readSaved(id) ?? EMPTY_CANVAS;
     },
     async save(id, data) {
         // Ignore saves for a canvas that was just deleted

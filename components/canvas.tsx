@@ -22,7 +22,7 @@ import "@xyflow/react/dist/style.css";
 import "./ui.css";
 import { MIGRATED_PREFIX } from "@/lib/storageKeys";
 import {
-    STARTER_CANVAS,
+    EMPTY_CANVAS,
     cleanForSave,
     cloudStore,
     errorMessage,
@@ -787,7 +787,7 @@ function CanvasApp() {
                 }
 
                 let list = await store.list();
-                if (list.length === 0) list = [await store.create("My Canvas", STARTER_CANVAS)];
+                if (list.length === 0) list = [await store.create("My Canvas", EMPTY_CANVAS)];
                 if (cancelled) return;
 
                 let active = list[0].id;

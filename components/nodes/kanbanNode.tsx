@@ -121,7 +121,10 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
     }
 
     function goToNode(nodeId: string) {
-        setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === nodeId })));
+        // (while presenting nothing gets selected; the presenter shows the node instead)
+        if (!document.documentElement.classList.contains("tt-presenting")) {
+            setNodes((ns) => ns.map((n) => ({ ...n, selected: n.id === nodeId })));
+        }
         void flyTo(nodeId);
     }
 
@@ -350,7 +353,7 @@ export default function KanbanNode({ id, data, selected }: NodeProps) {
                         }}
                     >
                         <span style={{ flex: 1 }}>
-                            Drag from the dot on the edge of a checklist or note to this board to put it here.
+                            Drag from the dot on the side of a checklist or note and drop it anywhere on this board.
                         </span>
                         {linkable.length > 0 && (
                             <button

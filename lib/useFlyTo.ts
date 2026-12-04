@@ -15,11 +15,20 @@ export function flashNode(id: string) {
     window.setTimeout(() => el.classList.remove("tt-flash"), 1300);
 }
 
+// While presenting, jumping to a node (a board card, a calendar event) becomes a "detour":
+// the presenter shows that node and offers a way back to the slide, instead of the camera
+// wandering off on its own
+export const DETOUR_EVENT = "tt-present-detour";
+
 // Smoothly flies the camera to a node (zooms out, travels, zooms back in)
 export function useFlyTo() {
     const { fitView } = useReactFlow();
     return useCallback(
         async (id: string) => {
+            if (document.documentElement.classList.contains("tt-presenting")) {
+                window.dispatchEvent(new CustomEvent(DETOUR_EVENT, { detail: id }));
+                return;
+            }
             await fitView({ nodes: [{ id }], duration: 800, interpolate: "smooth", padding: "20%", maxZoom: 1.1 });
             flashNode(id);
         },
