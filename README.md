@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# tethr
 
-## Getting Started
+**Live site:** https://tethr-three.vercel.app
 
-First, run the development server:
+tethr is a node-based canvas for organizing school, work and personal life. Instead of separate apps for to-do lists, notes, calendars and boards, everything lives on one zoomable canvas, and you link things together so they share the same information.
+
+Built for CSCI 331 (Fall 2026).
+
+## Features
+
+- **Six node types:** checklists, notes, calendars, kanban boards, timers and quick notes
+- **Linking:** link a checklist or note to a kanban board and its items become cards. Moving a card updates the original checklist, so there's one source of truth
+- **Calendar:** shows every due date on the canvas, plus your own events, in month, week, day, year and upcoming views
+- **Presenting:** press **P** to turn a canvas into a slideshow that flies the camera from node to node
+- **Templates:** start a new canvas from a ready-made layout
+- **Guided tour:** an interactive walkthrough for new users
+- **Search:** **Ctrl+K** finds any node, including text inside checklists and notes
+- **Tidy up, undo/redo, lock, layering, colors and dark mode**
+- **Zoomed-out summary cards** so large canvases stay readable
+- **Guest mode or an account:** guests save in the browser; signed-in users save to the cloud and can open their canvases on any device
+- **Export, import and delete your data** from Settings
+
+## Tech stack
+
+| Tool | Used for |
+| --- | --- |
+| Next.js + React | The app |
+| TypeScript | Type-checked code |
+| React Flow | The canvas engine (panning, zooming, dragging) |
+| Supabase | Accounts and the database |
+| Vercel | Hosting and deployments |
+
+## Running it locally
+
+You'll need Node.js and pnpm.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
+pnpm install
 pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+To enable accounts and cloud saving, create a `.env.local` file in the project folder:
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```
+NEXT_PUBLIC_SUPABASE_URL=your-supabase-project-url
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+```
 
-## Learn More
+Without these, tethr still runs in guest mode and saves to the browser.
 
-To learn more about Next.js, take a look at the following resources:
+## How it works
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+A canvas is two lists, **nodes** and **links**, saved as JSON. When you change something, the app updates the list, React redraws the node that changed, and after a short pause the canvas is saved: to localStorage for guests, or to a Supabase `canvases` table for signed-in users. Row Level Security in the database makes sure users can only read and change their own canvases.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Project structure
 
-## Deploy on Vercel
+| Folder | What's in it |
+| --- | --- |
+| `app/` | The page, layout, font and tab icon |
+| `components/` | The canvas, top bar, search, menus, presenting, tour and settings |
+| `components/nodes/` | One file per node type, plus shared pieces (links, summary cards, due dates) |
+| `components/ui/` | Shared pop-ups and controls (dialogs, pickers, sign-in) |
+| `lib/` | Logic with no screen: saving, dates, templates, tidy, undo, camera movement |
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Deployment
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The site is hosted on Vercel. Every push to `main` deploys the live site, and every other branch gets its own preview link for testing.
+
+## Team
+
+- **Maverick Miller:** 
+- **Ethan Johnson:** 
+- **Jaret Johnson:** 
