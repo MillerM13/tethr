@@ -70,6 +70,6 @@ The site is hosted on Vercel. Every push to `main` deploys the live site, and ev
 
 ## Team
 
-- **Maverick Miller:** 
-- **Ethan Johnson:** 
-- **Jaret Johnson:** 
+- **Maverick Miller** 
+- **Ethan Johnson** 
+- **Jaret Johnson** 
