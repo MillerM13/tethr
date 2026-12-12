@@ -714,6 +714,12 @@ kbd {
 .react-flow.tt-far .tt-node-body { pointer-events: none; }
 .react-flow.tt-far .tt-handle,
 .react-flow.tt-far .react-flow__resize-control { visibility: hidden; }
+/* The resize lines are 1px; give them an invisible 9px grab zone so edges aren't fiddly to hit.
+   z-index keeps that zone above the node's own content; link dots (z-index 6) still sit on top. */
+.react-flow__resize-control.line { z-index: 2; }
+.react-flow__resize-control.line::before { content: ""; position: absolute; inset: -4px; }
+.react-flow__resize-control.handle { z-index: 3; }
+.react-flow__resize-control.handle::before { content: ""; position: absolute; inset: -4px; }
 @media (prefers-reduced-motion: reduce) {
     .tt-far-card, .react-flow.tt-far .tt-far-card { transition: none; transform: none; filter: none; }
 }
@@ -1346,7 +1352,8 @@ kbd {
 .tt-timer-presets button:disabled:not(.on) { opacity: 0.45; cursor: default; }
 .tt-timer-done { margin-top: 8px; text-align: center; font-size: 10px; color: var(--n-faint); }
 /* Time's up: a few gentle pulses (on their own layer, so the card's pop-in animation isn't disturbed) */
-.tt-timer { position: relative; }
+/* No position on .tt-timer itself: a positioned body would cover the inner half of the resize lines.
+   The glow below lines up with the node box anyway. */
 .tt-timer.ringing::after {
     content: ""; position: absolute; inset: -1px; border-radius: 12px; pointer-events: none;
     animation: tt-timer-ring 1s ease-in-out 4;
