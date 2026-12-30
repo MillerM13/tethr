@@ -257,6 +257,7 @@
 .react-flow__node-kanban { --n-accent: light-dark(#16a34a, #4ade80); }
 .react-flow__node-sticky { --n-accent: light-dark(#eab308, #facc15); }
 .react-flow__node-timer { --n-accent: light-dark(#e11d48, #fb7185); }
+.react-flow__node-canvas { --n-accent: light-dark(#7c3aed, #a78bfa); }
 
 /* Shades derived from each node's accent (must be defined on the node itself) */
 :root,

@@ -1,9 +1,9 @@
 "use client";
 import type { ReactNode } from "react";
-import { CalendarDays, FileText, ListChecks, SquareKanban, StickyNote, Timer, type LucideIcon } from "lucide-react";
+import { CalendarDays, FileText, Layers, ListChecks, SquareKanban, StickyNote, Timer, type LucideIcon } from "lucide-react";
 import { useFlyTo } from "@/lib/useFlyTo";
 
-type Kind = "checklist" | "note" | "calendar" | "kanban" | "sticky" | "timer";
+type Kind = "checklist" | "note" | "calendar" | "kanban" | "sticky" | "timer" | "canvas";
 
 const KINDS: Record<Kind, { icon: LucideIcon; label: string }> = {
     checklist: { icon: ListChecks, label: "Checklist" },
@@ -12,6 +12,7 @@ const KINDS: Record<Kind, { icon: LucideIcon; label: string }> = {
     kanban: { icon: SquareKanban, label: "Board" },
     sticky: { icon: StickyNote, label: "Quick note" },
     timer: { icon: Timer, label: "Timer" },
+    canvas: { icon: Layers, label: "Canvas" },
 };
 
 const DAY = 86_400_000;

@@ -1,8 +1,10 @@
 import type { Edge, Node } from "@xyflow/react";
 import { ACTIVE_KEY, LIST_KEY, NODES_PREFIX, OLD_KEY } from "./storageKeys";
 import { supabase } from "./supabase";
+import { descendantIds } from "./nesting";
 
-export type CanvasInfo = { id: string; name: string };
+// parentId is set when the canvas lives inside another canvas (through a Canvas node)
+export type CanvasInfo = { id: string; name: string; parentId?: string | null };
 export type CanvasData = { nodes: Node[]; edges: Edge[] };
 
 export interface CanvasStore {
@@ -12,9 +14,9 @@ export interface CanvasStore {
     list(): Promise<CanvasInfo[]>;
     load(id: string): Promise<CanvasData>;
     save(id: string, data: CanvasData): Promise<void>;
-    create(name: string, data?: CanvasData): Promise<CanvasInfo>;
+    create(name: string, data?: CanvasData, parentId?: string | null): Promise<CanvasInfo>;
     rename(id: string, name: string): Promise<void>;
-    remove(id: string): Promise<void>;
+    remove(id: string): Promise<void>; // also removes every canvas inside it
 }
 
 // Every canvas starts blank, including your very first one (the empty screen shows how to add nodes)
@@ -99,8 +101,8 @@ export const localStore: CanvasStore = {
         if (!readList().some((c) => c.id === id)) return;
         localStorage.setItem(NODES_PREFIX + id, JSON.stringify(data));
     },
-    async create(name, data = EMPTY_CANVAS) {
-        const info = { id: crypto.randomUUID(), name };
+    async create(name, data = EMPTY_CANVAS, parentId = null) {
+        const info: CanvasInfo = parentId ? { id: crypto.randomUUID(), name, parentId } : { id: crypto.randomUUID(), name };
         writeList([...readList(), info]);
         localStorage.setItem(NODES_PREFIX + info.id, JSON.stringify(data));
         return info;
@@ -109,22 +111,43 @@ export const localStore: CanvasStore = {
         writeList(readList().map((c) => (c.id === id ? { ...c, name } : c)));
     },
     async remove(id) {
-        writeList(readList().filter((c) => c.id !== id));
-        localStorage.removeItem(NODES_PREFIX + id);
+        const list = readList();
+        const doomed = new Set([id, ...descendantIds(list, id)]);
+        writeList(list.filter((c) => !doomed.has(c.id)));
+        for (const gone of doomed) localStorage.removeItem(NODES_PREFIX + gone);
     },
 };
 
-// Local canvases that actually have something on them (used for the "add to account" offer)
-export function localCanvasesWithContent(): { info: CanvasInfo; data: CanvasData }[] {
-    const out: { info: CanvasInfo; data: CanvasData }[] = [];
-    for (const info of readList()) {
+// Local canvases worth copying into an account (for the "add to account" offer): every canvas
+// with something on it, plus the canvases around it (its parents and the canvases inside it),
+// so nested canvases arrive still connected
+export function localCanvasesToCopy(): { id: string; name: string; parentId?: string | null; data: CanvasData }[] {
+    const list = readList();
+    const byId = new Map(list.map((c) => [c.id, c]));
+    const keep = new Set<string>();
+    for (const info of list) {
         const data = readSaved(info.id);
-        if (data && data.nodes.length > 0) out.push({ info, data });
+        if (!data || data.nodes.length === 0) continue;
+        keep.add(info.id);
+        let up = info.parentId ? byId.get(info.parentId) : undefined;
+        while (up && !keep.has(up.id)) {
+            keep.add(up.id);
+            up = up.parentId ? byId.get(up.parentId) : undefined;
+        }
     }
-    return out;
+    for (const id of [...keep]) for (const inner of descendantIds(list, id)) keep.add(inner);
+    return list
+        .filter((c) => keep.has(c.id))
+        .map((c) => ({ id: c.id, name: c.name, parentId: c.parentId ?? null, data: readSaved(c.id) ?? EMPTY_CANVAS }));
 }
 
 /* ---------------- Signed in: Supabase ---------------- */
+
+type CanvasRow = { id: string; name: string; parent_id?: string | null };
+
+function fromRow(row: CanvasRow): CanvasInfo {
+    return row.parent_id ? { id: row.id, name: row.name, parentId: row.parent_id } : { id: row.id, name: row.name };
+}
 
 export function cloudStore(userId: string): CanvasStore {
     function db() {
@@ -138,10 +161,10 @@ export function cloudStore(userId: string): CanvasStore {
         async list() {
             const { data, error } = await db()
                 .from("canvases")
-                .select("id, name")
+                .select("id, name, parent_id")
                 .order("created_at", { ascending: true });
             if (error) throw error;
-            return (data ?? []) as CanvasInfo[];
+            return (data ?? []).map((row) => fromRow(row));
         },
         async load(id) {
             const { data, error } = await db().from("canvases").select("data").eq("id", id).single();
@@ -155,20 +178,21 @@ export function cloudStore(userId: string): CanvasStore {
                 .eq("id", id);
             if (error) throw error;
         },
-        async create(name, canvas = EMPTY_CANVAS) {
+        async create(name, canvas = EMPTY_CANVAS, parentId = null) {
             const { data, error } = await db()
                 .from("canvases")
-                .insert({ user_id: userId, name, data: canvas })
-                .select("id, name")
+                .insert({ user_id: userId, name, data: canvas, parent_id: parentId })
+                .select("id, name, parent_id")
                 .single();
             if (error) throw error;
-            return data as CanvasInfo;
+            return fromRow(data);
         },
         async rename(id, name) {
             const { error } = await db().from("canvases").update({ name }).eq("id", id);
             if (error) throw error;
         },
         async remove(id) {
+            // The database deletes the canvases inside it too (on delete cascade)
             const { error } = await db().from("canvases").delete().eq("id", id);
             if (error) throw error;
         },

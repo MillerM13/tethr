@@ -17,7 +17,7 @@ import {
     type Edge,
     type Node,
 } from "@xyflow/react";
-import { CalendarDays, FileText, ListChecks, Lock, LockOpen, Maximize, Minus, Plus, SquareKanban, StickyNote, Timer } from "lucide-react";
+import { CalendarDays, FileText, Layers, ListChecks, Lock, LockOpen, Maximize, Minus, Plus, SquareKanban, StickyNote, Timer } from "lucide-react";
 import "@xyflow/react/dist/style.css";
 import "./ui.css";
 import { MIGRATED_PREFIX } from "@/lib/storageKeys";
@@ -26,7 +26,7 @@ import {
     cleanForSave,
     cloudStore,
     errorMessage,
-    localCanvasesWithContent,
+    localCanvasesToCopy,
     localStore,
     type CanvasData,
     type CanvasInfo,
@@ -38,6 +38,9 @@ import CalendarNode from "./nodes/calendarNode";
 import KanbanNode from "./nodes/kanbanNode";
 import TimerNode from "./nodes/timeNode";
 import StickyNode, { editWhenAdded } from "./nodes/stickyNode";
+import CanvasNode from "./nodes/canvasNode";
+import { NestingProvider } from "./nesting";
+import { CANVAS_NODE, childrenOf, copyCanvases, descendantIds, pathTo, referencedCanvasIds, topLevel, withoutNodes, type CanvasNodeData } from "@/lib/nesting";
 import TopBar, { type SaveStatus } from "./topBar";
 import GridBackground from "./gridBackground";
 import CommandPalette from "./commandPalette";
@@ -87,6 +90,7 @@ const nodeTypes = {
     kanban: KanbanNode,
     sticky: StickyNode,
     timer: TimerNode,
+    [CANVAS_NODE]: CanvasNode,
 };
 
 // Every link (old saved ones included) is drawn by LinkEdge
@@ -103,6 +107,7 @@ const nodeOptions: AddOption[] = [
     { type: "kanban", label: "Kanban", icon: SquareKanban, width: 560, height: 380 },
     { type: "timer", label: "Timer", icon: Timer, width: 260, height: 300 },
     { type: "sticky", label: "Quick note", icon: StickyNote, width: 200, height: 120 },
+    { type: CANVAS_NODE, label: "Canvas", icon: Layers, width: 280, height: 200 },
 ];
 
 type CanvasInnerProps = {
@@ -123,6 +128,8 @@ type CanvasInnerProps = {
     onStartPresenting: (options: PresentOptions) => void;
     onStopPresenting: () => void;
     onNewFromTemplate: () => void;
+    onCreateChildCanvas: (name: string, parentId: string) => Promise<CanvasInfo>;
+    onCanvasesRemoved: (ids: string[]) => void;
 };
 
 type MenuState = { kind: "node"; id: string; x: number; y: number } | { kind: "pane"; x: number; y: number };
@@ -145,6 +152,8 @@ function CanvasInner({
                          onStartPresenting,
                          onStopPresenting,
                          onNewFromTemplate,
+                         onCreateChildCanvas,
+                         onCanvasesRemoved,
                      }: CanvasInnerProps) {
     const { settings, update: updateSetting } = useSettings();
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
@@ -277,6 +286,24 @@ function CanvasInner({
         }, store.debounceMs);
     }, [nodes, edges, loaded, store]);
 
+    // When you leave a canvas, inner canvases whose Canvas node was deleted are deleted too.
+    // Waiting until you leave (instead of deleting right away) is what lets Ctrl+Z bring a
+    // deleted Canvas node back with everything inside it.
+    const sweepRef = useRef(() => {});
+    useEffect(() => {
+        sweepRef.current = () => {
+            if (!loaded || loadError) return; // never judge from a canvas that didn't finish loading
+            const keep = referencedCanvasIds(nodes);
+            const orphans = childrenOf(canvases, canvasId)
+                .filter((c) => !keep.has(c.id))
+                .map((c) => c.id);
+            if (orphans.length === 0) return;
+            void Promise.all(orphans.map((id) => store.remove(id)))
+                .then(() => onCanvasesRemoved(orphans))
+                .catch(() => {});
+        };
+    });
+
     // Save anything still waiting when this canvas closes or the tab is left
     useEffect(() => {
         const onLeave = () => {
@@ -286,6 +313,7 @@ function CanvasInner({
         return () => {
             window.removeEventListener("beforeunload", onLeave);
             void flushRef.current();
+            sweepRef.current();
         };
     }, []);
 
@@ -340,6 +368,21 @@ function CanvasInner({
         // New nodes always land on top of anything you've rearranged
         setNodes((current) => [...current, { ...newNode, zIndex: topZ(current) + 1 }]);
         return newNode.id;
+    }
+
+    // A Canvas node comes with its own new canvas inside it; every other node is added right away
+    async function addFromOption(option: AddOption, at?: { x: number; y: number }) {
+        if (option.type !== CANVAS_NODE) {
+            addNode(option, at);
+            return;
+        }
+        try {
+            const inner = await onCreateChildCanvas("Untitled canvas", canvasId);
+            const data: CanvasNodeData = { canvasId: inner.id };
+            addNode(option, at, data);
+        } catch (err) {
+            toast(errorMessage(err), "error");
+        }
     }
 
     // ---- Quick capture: N / C at the mouse, or paste text straight onto the canvas ----
@@ -553,7 +596,7 @@ function CanvasInner({
                         <button
                             key={o.type}
                             className="tt-dock-btn"
-                            onClick={() => addNode(o)}
+                            onClick={() => void addFromOption(o)}
                             title={`Add ${o.label.toLowerCase()}`}
                         >
                             <Icon size={18} />
@@ -706,7 +749,7 @@ function CanvasInner({
                     x={menu.x}
                     y={menu.y}
                     options={nodeOptions}
-                    onAdd={(o) => addNode(o, screenToFlowPosition({ x: menu.x, y: menu.y }))}
+                    onAdd={(o) => void addFromOption(o, screenToFlowPosition({ x: menu.x, y: menu.y }))}
                     onFitAll={() => void fitView(FIT_ALL)}
                     onTidy={() => void tidy()}
                     onSearch={onOpenPalette}
@@ -718,7 +761,7 @@ function CanvasInner({
                     options={nodeOptions}
                     canvases={canvases}
                     activeId={canvasId}
-                    onAdd={(o) => addNode(o)}
+                    onAdd={(o) => void addFromOption(o)}
                     onFly={(id) => void flyTo(id)}
                     onSwitchCanvas={onSwitchCanvas}
                     onNewCanvas={onNewCanvas}
@@ -802,18 +845,17 @@ function CanvasApp() {
                 // First sign-in on this browser: offer to bring local canvases along
                 if (userId) {
                     const flag = MIGRATED_PREFIX + userId;
-                    const local = localStorage.getItem(flag) ? [] : localCanvasesWithContent();
+                    const local = localStorage.getItem(flag) ? [] : localCanvasesToCopy();
+                    const shown = topLevel(local).length; // canvases inside others come along with them
                     if (local.length > 0) {
                         const yes = await confirm({
-                            title: `Add your ${local.length} local canvas${local.length === 1 ? "" : "es"} to your account?`,
+                            title: `Add your ${shown} local canvas${shown === 1 ? "" : "es"} to your account?`,
                             message:
                                 "They'll be copied to the cloud. The copies on this device stay where they are.",
                             confirmLabel: "Add to account",
                         });
                         localStorage.setItem(flag, "1");
-                        if (yes) {
-                            for (const c of local) await store.create(c.info.name, c.data);
-                        }
+                        if (yes) await copyCanvases(local, store);
                     }
                 }
 
@@ -838,13 +880,48 @@ function CanvasApp() {
         };
     }, [authLoading, store, userId, confirm, attempt]);
 
-    function switchTo(id: string) {
-        setActiveId(id);
-        setSaveStatus("idle");
-        try {
-            localStorage.setItem(store.activeKey, id);
-        } catch {}
-    }
+    const switchTo = useCallback(
+        (id: string) => {
+            setActiveId(id);
+            setSaveStatus("idle");
+            try {
+                localStorage.setItem(store.activeKey, id);
+            } catch {}
+        },
+        [store]
+    );
+
+    // ---- Canvases inside canvases ----
+    const roots = useMemo(() => topLevel(canvases), [canvases]);
+    const path = useMemo(() => pathTo(canvases, activeId), [canvases, activeId]);
+    const renameById = useCallback(
+        async (id: string, name: string) => {
+            await store.rename(id, name);
+            setCanvases((list) => list.map((c) => (c.id === id ? { ...c, name } : c)));
+        },
+        [store]
+    );
+    const nesting = useMemo(
+        () => ({ canvases, currentId: activeId, store, enter: switchTo, rename: renameById }),
+        [canvases, activeId, store, switchTo, renameById]
+    );
+
+    const createChildCanvas = useCallback(
+        async (name: string, parentId: string) => {
+            const info = await store.create(name, EMPTY_CANVAS, parentId);
+            setCanvases((list) => [...list, info]);
+            return info;
+        },
+        [store]
+    );
+
+    // Forget canvases that were deleted (and everything inside them)
+    const canvasesRemoved = useCallback((ids: string[]) => {
+        setCanvases((list) => {
+            const doomed = new Set(ids.flatMap((id) => [id, ...descendantIds(list, id)]));
+            return list.filter((c) => !doomed.has(c.id));
+        });
+    }, []);
 
     async function newCanvas() {
         const name = await prompt({
@@ -895,23 +972,37 @@ function CanvasApp() {
     }
 
     async function deleteCanvas() {
-        if (canvases.length <= 1) {
+        const current = canvases.find((c) => c.id === activeId);
+        const parent = current?.parentId ? canvases.find((c) => c.id === current.parentId) : undefined;
+        if (!parent && roots.length <= 1) {
             toast("You need at least one canvas.");
             return;
         }
-        const current = canvases.find((c) => c.id === activeId);
+        const inside = descendantIds(canvases, activeId).length;
         const ok = await confirm({
             title: `Delete "${current?.name}"?`,
-            message: "Every node on this canvas will be permanently removed. This can't be undone.",
+            message:
+                inside > 0
+                    ? `Every node on this canvas, and the ${inside} canvas${inside === 1 ? "" : "es"} inside it, will be permanently removed. This can't be undone.`
+                    : "Every node on this canvas will be permanently removed. This can't be undone.",
             confirmLabel: "Delete canvas",
             danger: true,
         });
         if (!ok) return;
         try {
             await store.remove(activeId);
-            const list = canvases.filter((c) => c.id !== activeId);
+            // An inner canvas also loses its Canvas node on the canvas it was in
+            if (parent) {
+                const data = await store.load(parent.id);
+                const gone = new Set(
+                    data.nodes.filter((n) => n.type === CANVAS_NODE && (n.data as CanvasNodeData)?.canvasId === activeId).map((n) => n.id)
+                );
+                if (gone.size > 0) await store.save(parent.id, withoutNodes(data, gone));
+            }
+            const doomed = new Set([activeId, ...descendantIds(canvases, activeId)]);
+            const list = canvases.filter((c) => !doomed.has(c.id));
             setCanvases(list);
-            switchTo(list[0].id);
+            switchTo(parent ? parent.id : topLevel(list)[0].id);
             toast("Canvas deleted");
         } catch (err) {
             toast(errorMessage(err));
@@ -925,8 +1016,9 @@ function CanvasApp() {
     return (
         <>
             <TopBar
-                canvases={canvases}
-                activeId={activeId}
+                canvases={roots}
+                activeId={path[0]?.id ?? activeId}
+                path={path}
                 userEmail={user?.email ?? null}
                 saveStatus={saveStatus}
                 onSwitch={switchTo}
@@ -963,6 +1055,7 @@ function CanvasApp() {
             ) : ready ? (
                 // key makes React rebuild the canvas fresh when you switch canvases or accounts
                 <ReactFlowProvider key={`${userId ?? "guest"}-${activeId}`}>
+                    <NestingProvider value={nesting}>
                     <CanvasInner
                         canvasId={activeId}
                         store={store}
@@ -981,7 +1074,10 @@ function CanvasApp() {
                         onStartPresenting={startPresenting}
                         onStopPresenting={() => setPresenting(null)}
                         onNewFromTemplate={() => setTemplatesOpen(true)}
+                        onCreateChildCanvas={createChildCanvas}
+                        onCanvasesRemoved={canvasesRemoved}
                     />
+                    </NestingProvider>
                 </ReactFlowProvider>
             ) : (
                 <div className="tt-empty">

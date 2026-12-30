@@ -10,6 +10,7 @@ type CanvasInfo = { id: string; name: string };
 type TopBarProps = {
     canvases: CanvasInfo[];
     activeId: string;
+    path?: CanvasInfo[]; // the trail from the top-level canvas to the one you're in
     userEmail: string | null;
     onSwitch: (id: string) => void;
     onNew: () => void;
@@ -54,6 +55,7 @@ function showCurrentCanvas(list: HTMLDivElement | null) {
 export default function TopBar({
                                    canvases,
                                    activeId,
+                                   path = [],
                                    userEmail,
                                    onSwitch,
                                    onNew,
@@ -147,6 +149,25 @@ export default function TopBar({
             <div style={{ flex: 1 }} />
 
             {/* Split button: the big part starts presenting, the small part picks the slide order */}
+            {/* STUB (Phase 1): breadcrumbs for canvases inside canvases, shown once you're inside one.
+                Maverick builds the real ones in Phase 2. */}
+            {path.length > 1 && (
+                <nav className="tt-crumbs" aria-label="Canvases you're inside" style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13 }}>
+                    {path.map((c, i) => (
+                        <span key={c.id} style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            {i > 0 && <span aria-hidden>›</span>}
+                            {i === path.length - 1 ? (
+                                <span aria-current="page">{c.name}</span>
+                            ) : (
+                                <button className="tt-btn" onClick={() => onSwitch(c.id)}>
+                                    {c.name}
+                                </button>
+                            )}
+                        </span>
+                    ))}
+                </nav>
+            )}
+
             <div className="tt-present-split">
                 <button className="tt-present-btn" onClick={onPresent} title="Start presenting (P)">
                     <Play size={14} />

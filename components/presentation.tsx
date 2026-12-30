@@ -23,7 +23,7 @@ type SetNodes = Dispatch<SetStateAction<Node[]>>;
 const TEXT_ENTRY =
     "input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=range]):not([type=color]), textarea, select, [contenteditable='true']";
 type Kind = "checklist" | "note" | "calendar" | "kanban" | "sticky" | "timer";
-const KINDS = new Set(["checklist", "note", "calendar", "kanban", "sticky", "timer"]);
+const KINDS = new Set(["checklist", "note", "calendar", "kanban", "sticky", "timer", "canvas"]);
 
 // Same colors as each node type's accent in ui.css (or the node's own custom color)
 const TYPE_ACCENT: Record<string, string> = {

@@ -135,7 +135,8 @@ export default function SettingsModal({
 
     async function onImportFile(file: File) {
         try {
-            const count = cloud ? await importInto(store!, await file.text()) : importBackup(await file.text());
+            const text = await file.text();
+            const count = cloud ? await importInto(store!, text) : await importBackup(text);
             toast(`Imported ${count} canvas${count === 1 ? "" : "es"}`);
             setTimeout(() => window.location.reload(), 900);
         } catch (err) {

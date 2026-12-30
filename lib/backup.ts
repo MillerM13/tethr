@@ -1,6 +1,6 @@
 import { APP_PREFIX, LIST_KEY, NODES_PREFIX, SETTINGS_KEY } from "./storageKeys";
 
-type CanvasInfo = { id: string; name: string };
+type CanvasInfo = { id: string; name: string; parentId?: string | null };
 
 function readCanvas(id: string): { nodes: unknown[]; edges: unknown[] } {
     try {
@@ -25,9 +25,10 @@ function readList(): CanvasInfo[] {
 export function exportBackup() {
     return {
         app: "tethr",
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
-        canvases: readList().map((c) => ({ name: c.name, ...readCanvas(c.id) })),
+        // id and parentId let an import put canvases back inside the right canvas
+        canvases: readList().map((c) => ({ id: c.id, parentId: c.parentId ?? null, name: c.name, ...readCanvas(c.id) })),
     };
 }
 
@@ -41,23 +42,10 @@ export function downloadJson(filename: string, data: unknown) {
     URL.revokeObjectURL(url);
 }
 
-// Adds the backup's canvases as new canvases (never overwrites existing ones)
-export function importBackup(text: string): number {
-    const data = JSON.parse(text);
-    if (data?.app !== "tethr" || !Array.isArray(data.canvases)) {
-        throw new Error("That file doesn't look like a Tethr backup.");
-    }
-    const list = readList();
-    for (const c of data.canvases) {
-        const id = crypto.randomUUID();
-        localStorage.setItem(
-            NODES_PREFIX + id,
-            JSON.stringify({ nodes: c.nodes ?? [], edges: c.edges ?? [] })
-        );
-        list.push({ id, name: String(c.name ?? "Imported canvas") });
-    }
-    localStorage.setItem(LIST_KEY, JSON.stringify(list));
-    return data.canvases.length;
+// Adds the backup's canvases to this browser as new canvases (never overwrites existing ones)
+export async function importBackup(text: string): Promise<number> {
+    const { localStore } = await import("./store");
+    return importInto(localStore, text);
 }
 
 export function clearAllData() {
@@ -78,9 +66,9 @@ export async function exportFrom(store: Store) {
     const canvases = [];
     for (const c of list) {
         const data = await store.load(c.id);
-        canvases.push({ name: c.name, nodes: data.nodes, edges: data.edges });
+        canvases.push({ id: c.id, parentId: c.parentId ?? null, name: c.name, nodes: data.nodes, edges: data.edges });
     }
-    return { app: "tethr", version: 1, exportedAt: new Date().toISOString(), canvases };
+    return { app: "tethr", version: 2, exportedAt: new Date().toISOString(), canvases };
 }
 
 // Adds a backup's canvases to the store as new canvases (never overwrites). Returns how many.
@@ -93,10 +81,16 @@ export async function importInto(store: Store, text: string): Promise<number> {
     }
     if (data?.app !== "tethr" || !Array.isArray(data.canvases)) throw new Error("That file doesn't look like a Tethr backup.");
     const { normalize } = await import("./store");
-    for (const c of data.canvases as { name?: unknown; nodes?: unknown; edges?: unknown }[]) {
-        await store.create(String(c?.name ?? "Imported canvas"), normalize({ nodes: c?.nodes ?? [], edges: c?.edges ?? [] }));
-    }
-    return data.canvases.length;
+    const { copyCanvases } = await import("./nesting");
+    // Older backups have no ids: each canvas comes back as its own top-level canvas
+    const items = (data.canvases as { id?: unknown; parentId?: unknown; name?: unknown; nodes?: unknown; edges?: unknown }[]).map((c) => ({
+        id: typeof c?.id === "string" && c.id ? c.id : crypto.randomUUID(),
+        parentId: typeof c?.parentId === "string" ? c.parentId : null,
+        name: String(c?.name ?? "Imported canvas"),
+        data: normalize({ nodes: c?.nodes ?? [], edges: c?.edges ?? [] }),
+    }));
+    await copyCanvases(items, store);
+    return items.length;
 }
 
 // Deletes every canvas in the store. Signed in, that's every canvas in your account
